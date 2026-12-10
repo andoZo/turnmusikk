@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Turnmusikk – avspilling etter program</title>
+<link rel="preconnect" href="https://open.spotify.com">
+<link rel="preconnect" href="https://open.spotifycdn.com" crossorigin>
+<link rel="dns-prefetch" href="https://i.scdn.co">
+<link rel="dns-prefetch" href="https://encore.scdn.co">
 <style>
   :root{
     --bg:#eef1f6; --card:#ffffff; --card2:#f3f5f9; --line:#cfd6e2; --text:#1a2130; --muted:#5d6a80;
@@ -383,7 +387,35 @@ function srcBadge(t){
    Spotify (iFrame-API)
    ===================================================================== */
 const SP = { api:null, ctrl:null, creating:null, readyPromise:null, loadedUri:null, last:null, lastAt:0, dur:null, session:null, failed:false };
-window.onSpotifyIframeApiReady = (api) => { SP.api = api; updateSpPill(); };
+window.onSpotifyIframeApiReady = (api) => {
+  SP.api = api; updateSpPill();
+  const u = preloadCandidate()?.uri || firstSpotifyUri();
+  if (u) spEnsure(u).then(spPreload).catch(() => {});
+};
+// Finn neste Spotify-sang som sannsynligvis skal spilles, så den kan lastes på forhånd
+function preloadCandidate(){
+  if (typeof program === "undefined" || !program) return null;
+  const its = items(), cand = [];
+  const cur = its[Show.item];
+  if (cur) cur.tracks.forEach((t, i) => { if (i >= Show.track) cand.push(t); });
+  for (let j = Show.item + 1; j < Math.min(its.length, Show.item + 3); j++) cand.push(...its[j].tracks);
+  for (const t of cand) {
+    if (Player.track === t && Player.state !== "idle") continue;
+    if (t.source === "spotify" && spUri(t.spotify)) return { t, uri: spUri(t.spotify) };
+  }
+  return null;
+}
+function spPreload(){
+  if (!SP.ctrl || SP.session) return;
+  if (Player.kind === "spotify" && Player.state !== "idle") return; // ikke avbryt sang som spiller
+  const c = preloadCandidate();
+  if (!c || SP.loadedUri === c.uri) return;
+  SP.ctrl.loadUri(c.uri, false, c.t.start || 0);
+  SP.loadedUri = c.uri;
+}
+function waitSpUpdate(ms){
+  return new Promise(res => { const to = setTimeout(done, ms); function done(){ clearTimeout(to); SP.waiters = (SP.waiters || []).filter(f => f !== done); res(); } (SP.waiters = SP.waiters || []).push(done); });
+}
 function updateSpPill(){
   const p = $("#spPill");
   if (SP.ctrl) { p.textContent = "Spotify: klar"; p.className = "pill ok"; }
@@ -422,27 +454,32 @@ async function spPlay(track, tok){
   SP.session = { tok, started:false, seeked:false, t0: performance.now(), uri };
   SP.last = null; SP.dur = null;
   const st = track.start || 0;
-  if (SP.loadedUri !== uri) { SP.ctrl.loadUri(uri, false, st); SP.loadedUri = uri; await sleep(800); }
-  else { SP.ctrl.seek(st); await sleep(150); }
+  if (SP.loadedUri !== uri) { SP.ctrl.loadUri(uri, false, st); SP.loadedUri = uri; await waitSpUpdate(1500); }
+  else if (st) SP.ctrl.seek(st);   // allerede forhåndslastet – start nesten umiddelbart
   if (tok !== Player.token) return;
   SP.ctrl.play();
-  for (let i = 0; i < 20; i++) {
-    await sleep(500);
+  // Vent på at Spotify faktisk spiller. Prøv play() igjen bare én gang, og bare hvis den ikke er i gang med å laste.
+  let retried = false;
+  for (let i = 0; i < 40; i++) {
+    await sleep(250);
     if (tok !== Player.token || !SP.session || SP.session.tok !== tok) return;
     if (SP.session.started) return;
-    if (i % 4 === 3) SP.ctrl.play();
+    const buffering = SP.last && SP.last.isBuffering;
+    if (!retried && i >= 16 && !buffering) { retried = true; SP.ctrl.play(); }
   }
   showDock(true);
-  throw new Error("Spotify startet ikke av seg selv. Trykk ▶ i Spotify-spilleren nede til høyre (første gang kan nettleseren kreve et klikk der).");
+  throw new Error("Spotify startet ikke av seg selv. Trykk ▶ i Spotify-spilleren øverst til høyre (første gang kan nettleseren kreve et klikk der).");
 }
 function spUpdate(d){
   SP.last = d; SP.lastAt = performance.now();
+  if (SP.waiters && SP.waiters.length) SP.waiters.slice().forEach(f => f());
   const s = SP.session;
   if (!s || s.tok !== Player.token || Player.kind !== "spotify") return;
-  if (performance.now() - s.t0 < 500) return; // ignorer gamle meldinger fra forrige sang
+  // ignorer meldinger som gjelder forrige sang
+  if (d.playingURI ? d.playingURI !== s.uri : performance.now() - s.t0 < 300) return;
   if (d.duration) SP.dur = d.duration / 1000;
   const tr = Player.track;
-  if (!d.isPaused && !d.isBuffering && d.position > 0) {
+  if (!d.isPaused && !d.isBuffering) {
     if (!s.started) {
       s.started = true; Player.setState("playing");
       if (SP.dur && SP.dur > 28 && SP.dur < 31.5) {
@@ -493,6 +530,7 @@ const Player = {
     return (e != null && (!d || e < d)) ? e : d;
   },
   async play(track, owner){
+    if (this.state === "loading" && this.track === track) return; // allerede på vei
     this.hardStop();
     const tok = ++this.token;
     this.track = track; this.kind = track.source; this.owner = owner;
@@ -614,11 +652,12 @@ function onPlayerState(){
     renderShow();
   } else if (Player.owner === "preview") renderEditorPreview();
 }
-function playTrack(ti){
+function playTrack(ti, force){
   const it = curItem();
   if (!it) return;
   const t = it.tracks[ti];
   if (!isPlayable(t)) { toast("«" + (t?.title || "Sang") + "» mangler " + (t?.source === "spotify" ? "Spotify-lenke" : "lydfil") + ". Legg den inn under Rediger program.", "error"); return; }
+  if (!force && Player.owner === "show" && Player.track === t && Player.state !== "idle") return; // spiller allerede
   Show.track = ti;
   Player.play(t, "show");
 }
@@ -686,7 +725,7 @@ function goNext(){
 function goPrev(){ cueItem(Show.item - 1); }
 function restartTrack(){
   const it = curItem(); if (!it || !it.tracks.length) return;
-  playTrack(Show.track);
+  playTrack(Show.track, true);
 }
 
 /* ---------- render show ---------- */
@@ -774,6 +813,7 @@ function renderShow(scroll){
   $("#bar").style.visibility = hasMusic ? "" : "hidden";
   updateMissing();
   updateProgress();
+  spPreload();
 }
 // myk rulling: holder aktivt parti nær toppen mens boksene animeres
 let glideRaf = 0;
@@ -874,16 +914,34 @@ $("#btnDockClose").onclick = () => showDock(false);
 /* =====================================================================
    Redigering
    ===================================================================== */
+// Etter redigering: finn igjen partiet/sangen som var aktiv, selv om rekkefølgen er endret
+function resyncShow(){
+  const its = items();
+  const idx = its.findIndex(x => x.id === Show.itemId);
+  if (idx >= 0) Show.item = idx;
+  else {
+    Show.item = Math.max(0, Math.min(its.length - 1, Show.item));
+    if (!(Player.owner === "show" && Player.state !== "idle")) { const fp = firstPlayable(curItem()); Show.track = fp >= 0 ? fp : 0; Show.status = "cued"; }
+  }
+  const it = curItem(); if (!it) return;
+  let ti = -1;
+  if (Player.owner === "show" && Player.state !== "idle") ti = it.tracks.indexOf(Player.track);
+  if (ti < 0 && Show.trackId) ti = it.tracks.findIndex(t => t.id === Show.trackId);
+  if (ti >= 0) Show.track = ti;
+  else if (Show.track >= it.tracks.length) { const fp = firstPlayable(it); Show.track = fp >= 0 ? fp : 0; }
+}
 function openEditor(){
   $("#showView").hidden = true; $("#keys").hidden = true; $("#editView").hidden = false;
   $("#btnEdit").textContent = "✓ Til avspilling";
+  const it = curItem();
+  Show.itemId = it?.id; Show.trackId = it?.tracks[Show.track]?.id;
   renderEditor();
 }
 function closeEditor(){
   if (Player.owner === "preview") Player.hardStop();
   $("#editView").hidden = true; $("#showView").hidden = false; $("#keys").hidden = false;
   $("#btnEdit").textContent = "✎ Rediger program";
-  if (Show.item >= items().length) Show.item = Math.max(0, items().length - 1);
+  resyncShow();
   renderShow();
 }
 $("#btnEdit").onclick = () => $("#editView").hidden ? openEditor() : closeEditor();
