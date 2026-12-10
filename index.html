@@ -29,26 +29,53 @@
   #clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;min-width:70px;text-align:right}
 
   /* ---------- SHOW ---------- */
-  #showView{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px;min-height:0}
-  .left{display:flex;flex-direction:column;gap:16px;min-height:0}
-  .card{background:var(--card);border-radius:18px;padding:20px 24px;border:1px solid var(--line);box-shadow:0 2px 10px #1a21300f}
-  .now{border-left:14px solid var(--amber);flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
-  .now.s-playing{border-left-color:var(--green)}
-  .now.s-loading{border-left-color:var(--blue)}
-  .now.s-paused{border-left-color:var(--orange)}
-  .now.s-done,.now.s-end{border-left-color:#9aa4b5}
-  .row-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .label{font-size:15px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
-  .status{font-weight:800;font-size:15px;letter-spacing:.08em;padding:4px 12px;border-radius:8px;background:#fff3d6;color:#9a5b00}
+  #showView{flex:1;display:flex;flex-direction:column;min-height:0}
+  #timeline{flex:1;overflow:auto;position:relative;padding:16px 16px 45vh}
+  .tl{max-width:1200px;margin:0 auto 10px;background:var(--card);border:1px solid var(--line);border-left:8px solid #cfd6e2;border-radius:16px;box-shadow:0 1px 4px #1a21300d;cursor:pointer;
+      transition:border-color .5s,border-left-width .5s,box-shadow .5s,opacity .5s,background-color .5s}
+  .tl:hover{border-color:#9aa6ba}
+  .tl-head{display:flex;align-items:flex-start;gap:14px;padding:12px 18px;transition:padding .5s ease}
+  .tl-num{flex:none;width:32px;height:32px;line-height:32px;border-radius:50%;text-align:center;font-weight:800;font-size:15px;background:#e3e8f0;color:#3c475a;transition:all .5s ease}
+  .tl-titles{flex:1;min-width:0}
+  .tl-tagrow{display:flex;gap:10px;align-items:center;max-height:0;overflow:hidden;opacity:0;transition:max-height .5s ease,opacity .5s ease,margin .5s ease}
+  .tl-parti{font-size:21px;font-weight:700;line-height:1.15;transition:font-size .5s ease}
+  .tl-tema{font-size:17px;color:var(--muted);transition:font-size .5s ease,color .5s}
+  .tl.info .tl-parti{font-style:italic;font-weight:600;color:#3c475a}
+  .tl-meta{flex:none;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:6px}
+  .tl-sum{padding:0 18px 10px 64px;font-size:14px;color:var(--muted);transition:opacity .4s}
+  .tl-sum .warn{color:#b91c1c}
+  .tl-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s ease}
+  .tl-inner{overflow:hidden;min-height:0}
+  .tl-pad{padding:4px 24px 20px 70px;display:flex;flex-direction:column;gap:10px}
+  .tl.done{opacity:.45}
+  .tl.nxt{border-left-color:var(--blue);border-color:#9dbaf2}
+  .tl.nxt .tl-tagrow,.tl.cur .tl-tagrow{max-height:40px;opacity:1;margin-bottom:4px}
+  .tl.nxt .tl-parti{font-size:28px}
+  .tl.nxt .tl-num{background:var(--blue);color:#fff}
+  .tl.cur{border:2px solid var(--amber);border-left-width:16px;cursor:default;box-shadow:0 8px 30px #1a21301f}
+  .tl.cur .tl-head{padding:18px 24px 8px}
+  .tl.cur .tl-num{width:42px;height:42px;line-height:42px;font-size:20px;background:var(--amber);color:#fff}
+  .tl.cur .tl-parti{font-size:clamp(40px,5vw,74px);font-weight:800}
+  .tl.cur .tl-tema{display:block;font-size:clamp(20px,2.3vw,32px);color:#3c475a}
+  .tl.cur .tl-tema .dash{display:none}
+  .tl.cur .tl-sum{display:none}
+  .tl.cur .tl-body{grid-template-rows:1fr}
+  .tl.cur.s-playing{border-color:var(--green)} .tl.cur.s-playing .tl-num{background:var(--green)}
+  .tl.cur.s-loading{border-color:var(--blue)}  .tl.cur.s-loading .tl-num{background:var(--blue)}
+  .tl.cur.s-paused{border-color:var(--orange)} .tl.cur.s-paused .tl-num{background:var(--orange)}
+  .tl.cur.s-done,.tl.cur.s-end{border-color:#9aa4b5} .tl.cur.s-done .tl-num,.tl.cur.s-end .tl-num{background:#9aa4b5}
+  .tl.arrive{animation:arrive 1.1s ease-out 2}
+  @keyframes arrive{0%{box-shadow:0 0 0 0 #f59e0b99}100%{box-shadow:0 0 0 22px #f59e0b00}}
+  .label{font-size:14px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
+  .tag-next{font-size:14px;font-weight:800;letter-spacing:.12em;color:#fff;background:var(--blue);padding:3px 10px;border-radius:7px}
+  .tag-now{font-size:14px;font-weight:800;letter-spacing:.12em;color:#fff;background:#1a2130;padding:3px 10px;border-radius:7px}
+  .status{font-weight:800;font-size:14px;letter-spacing:.08em;padding:3px 10px;border-radius:7px;background:#fff3d6;color:#9a5b00}
   .status.s-playing{background:#dcf7e5;color:#15803d}
   .status.s-loading{background:#e0ebff;color:#1d4ed8}
   .status.s-paused{background:#ffe8d6;color:#c2410c}
   .status.s-done,.status.s-end{background:#e7eaf0;color:#5d6a80}
-  .counter{margin-left:auto;color:var(--muted);font-size:15px}
-  .parti{font-size:clamp(38px,5.2vw,76px);font-weight:800;line-height:1.05}
-  .tema{font-size:clamp(20px,2.2vw,30px);color:#3c475a}
   .note{background:#fdecec;border:1px solid #f0a3a3;color:#a11b1b;border-radius:10px;padding:8px 12px;font-weight:700;font-size:18px}
-  .tracks{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .tracks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
   .tracks li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:var(--card2);border:1px solid #e1e6ee;cursor:pointer;font-size:19px}
   .tracks li:hover{border-color:#9aa6ba}
   .tracks li.cur{border:2px solid var(--amber);background:#fff8e8}
@@ -60,50 +87,34 @@
   .src.sp{background:#dcf7e5;color:#15803d}
   .src.none{background:#fde2e2;color:#b91c1c}
   .clip{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .nomusic{font-size:22px;color:var(--muted);padding:10px 0}
+  .nomusic{font-size:22px;color:var(--muted);padding:4px 0}
 
-  .prog{margin-top:auto}
-  .bar{position:relative;height:22px;border-radius:11px;background:#e3e8f0;border:1px solid var(--line);overflow:hidden;cursor:pointer}
+  /* kontrollpanel nederst */
+  #ctrl{flex:none;background:#fff;border-top:5px solid var(--amber);box-shadow:0 -6px 24px #1a213014;padding:12px 20px 14px;transition:border-color .4s}
+  #ctrl.s-playing{border-top-color:var(--green)} #ctrl.s-loading{border-top-color:var(--blue)} #ctrl.s-paused{border-top-color:var(--orange)} #ctrl.s-done,#ctrl.s-end{border-top-color:#9aa4b5}
+  .ctrl-in{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+  .ctrl-row{display:flex;align-items:center;gap:12px;min-width:0}
+  .ctrl-title{flex:1;min-width:0;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ctrl-title .muted{color:var(--muted);font-weight:500}
+  .el{color:var(--muted);font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bar{position:relative;height:20px;border-radius:10px;background:#e3e8f0;border:1px solid var(--line);overflow:hidden;cursor:pointer}
   .fill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#4ade80,var(--green))}
   .fill.warn{background:linear-gradient(90deg,#fbbf24,var(--amber))}
   .fill.crit{background:linear-gradient(90deg,#f87171,var(--red))}
-  .times{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-variant-numeric:tabular-nums}
-  .times .el{color:var(--muted);font-size:18px}
-  .times .rem{font-size:clamp(34px,4vw,56px);font-weight:800}
-  .times .rem.warn{color:var(--amber)} .times .rem.crit{color:var(--red)}
-  .transport{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .rem{font-size:clamp(34px,3.6vw,52px);font-weight:800;font-variant-numeric:tabular-nums;min-width:150px;text-align:right;line-height:1}
+  .rem.warn{color:var(--amber)} .rem.crit{color:var(--red)}
+  .transport{display:flex;gap:10px;flex:1;min-width:0}
   .transport button{font-size:18px;padding:12px 18px}
-  .transport .main{flex:1;min-width:240px;font-size:24px;font-weight:800;background:#16a34a;border-color:#15803d;color:#fff}
+  .transport .main{flex:1;min-width:200px;font-size:23px;font-weight:800;background:#16a34a;border-color:#15803d;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .transport .main:hover{filter:brightness(1.07)}
   .transport .main.pause{background:#f59e0b;border-color:#d97706;color:#1a2130}
   .transport .main.go{background:#2563eb;border-color:#1d4ed8;color:#fff}
-
-  .next{border-left:14px solid var(--blue)}
-  .next .parti{font-size:clamp(26px,3vw,42px)}
-  .next .tema{font-size:20px}
-  .next .songs{color:var(--muted);margin-top:4px;font-size:17px}
-
-  aside.right{display:flex;flex-direction:column;min-height:0;padding:16px}
-  aside h3{margin:0 0 10px;font-size:15px;letter-spacing:.12em;color:var(--muted)}
-  #runList{list-style:none;margin:0;padding:0;overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px}
-  #runList li{display:grid;grid-template-columns:30px 1fr auto;gap:2px 8px;padding:8px 10px;border-radius:10px;background:var(--card2);border:1px solid #e1e6ee;cursor:pointer}
-  #runList li:hover{border-color:var(--line)}
-  #runList li .n{color:var(--muted);font-variant-numeric:tabular-nums;grid-row:span 2}
-  #runList li .p{font-weight:700}
-  #runList li .m{grid-column:2/4;font-size:13px;color:var(--muted)}
-  #runList li .d{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-  #runList li.info .p{font-style:italic;font-weight:500;color:#3c475a}
-  #runList li.done{opacity:.4}
-  #runList li.cur{border:2px solid var(--amber);background:#fff8e8}
-  #runList li.cur.playing{border-color:var(--green);background:#eafaf0}
-  #runList li.nxt{border-color:var(--blue);border-style:dashed}
-  #runList li .warn{color:#b91c1c}
 
   footer{padding:6px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;gap:18px;flex-wrap:wrap}
   kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:12px;color:var(--text)}
 
   /* ---------- SPOTIFY DOCK ---------- */
-  #spDock{position:fixed;right:16px;bottom:44px;width:380px;z-index:50;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 10px 40px #0003}
+  #spDock{position:fixed;right:16px;top:70px;width:380px;z-index:50;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 10px 40px #0003}
   #spDock.hide{left:-9999px;right:auto}
   #spDock .dh{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);padding:0 4px 6px}
   #spDock .dh button{padding:2px 8px}
@@ -157,7 +168,6 @@
   .t.ok{background:#e6f8ec;border-color:#86d3a1;color:#14532d}
 
   @media (max-width:1000px){
-    #showView{grid-template-columns:1fr}
     .ehead{grid-template-columns:30px 1fr 1fr;}
     .etrack,.thead{grid-template-columns:22px 1fr 1fr}
     .thead{display:none}
@@ -175,14 +185,23 @@
 </header>
 
 <main id="showView">
-  <section class="left">
-    <div class="card now" id="nowCard"></div>
-    <div class="card next" id="nextCard"></div>
-  </section>
-  <aside class="card right">
-    <h3>KJØREPLAN</h3>
-    <ol id="runList"></ol>
-  </aside>
+  <div id="timeline"></div>
+  <div id="ctrl">
+    <div class="ctrl-in">
+      <div class="ctrl-row"><span class="status" id="cStatus">KLAR</span><span class="ctrl-title" id="cTitle"></span><span class="el" id="tEl">0:00</span></div>
+      <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+      <div class="ctrl-row">
+        <div class="transport">
+          <button id="bPrev" title="Forrige parti (←)">⏮</button>
+          <button id="bRestart" title="Start sangen på nytt (R)">↻</button>
+          <button id="bMain" class="main">▶ Spill</button>
+          <button id="bFade" title="Fade ut og stopp (F)">⏹ Fade ut</button>
+          <button id="bNext" title="Neste parti (→)">⏭</button>
+        </div>
+        <span class="rem" id="tRem"></span>
+      </div>
+    </div>
+  </div>
 </main>
 
 <main id="editView" hidden></main>
@@ -672,80 +691,109 @@ function restartTrack(){
 
 /* ---------- render show ---------- */
 const STATUS_TXT = { cued:"KLAR", loading:"STARTER…", playing:"SPILLER", paused:"PAUSE", done:"FERDIG", end:"SLUTT" };
+let tlSig = "", lastItem = -1;
+function songsSummary(x){
+  if (x.kind === "info") return "Tale / informasjon – ingen musikk";
+  if (!x.tracks.length) return "Ingen sanger";
+  const miss = x.tracks.filter(t => !isPlayable(t)).length;
+  return x.tracks.map(t => (t.source === "spotify" ? "🟢 " : "🎵 ") + esc(t.title || "(uten navn)")).join(" · ") + (miss ? ` <span class="warn">⚠ ${miss} mangler</span>` : "");
+}
+function buildTimeline(){
+  const tl = $("#timeline");
+  if (!items().length) { tl.innerHTML = `<div class="tl cur"><div class="tl-head"><div class="tl-titles"><div class="tl-parti">Tomt program</div><div class="tl-tema">Trykk «Rediger program» for å legge inn partier.</div></div></div></div>`; return; }
+  tl.innerHTML = items().map((x, i) => {
+    const total = x.tracks.reduce((a, t) => a + (clipLen(t) || 0), 0);
+    return `<div class="tl ${x.kind === "info" ? "info" : ""}" data-i="${i}">
+      <div class="tl-head">
+        <span class="tl-num">${i + 1}</span>
+        <div class="tl-titles">
+          <div class="tl-tagrow"></div>
+          <span class="tl-parti">${esc(x.parti || "(uten navn)")}</span>
+          ${x.tema ? `<span class="tl-tema"><span class="dash"> – </span>${esc(x.tema)}</span>` : ""}
+        </div>
+        <span class="tl-meta">${total ? fmt(total) : ""}</span>
+      </div>
+      <div class="tl-sum">${songsSummary(x)}</div>
+      <div class="tl-body"><div class="tl-inner"><div class="tl-pad"></div></div></div>
+    </div>`;
+  }).join("");
+}
+function innerHtml(x, isCur, st){
+  let h = x.note ? `<div class="note">⚠ ${esc(x.note)}</div>` : "";
+  if (x.kind === "info" || !x.tracks.length) return h + `<div class="nomusic">Ingen musikk – ${x.kind === "info" ? "tale / informasjon" : "ingen sanger lagt inn"}</div>`;
+  return h + `<ul class="tracks">` + x.tracks.map((t, i) => {
+    const cur = isCur && i === Show.track && st !== "done" && st !== "end";
+    const playing = cur && (st === "playing" || st === "loading");
+    const past = isCur && (st === "done" || st === "end" || i < Show.track);
+    const ico = playing ? "▶" : (cur && st === "paused" ? "⏸" : (past ? "✓" : (i + 1) + "."));
+    return `<li data-ti="${i}" class="${cur ? "cur" : ""} ${playing ? "playing" : ""} ${past && !cur ? "past" : ""}"><span class="ico">${ico}</span><span class="tt">${esc(t.title || "(uten navn)")}</span>${srcBadge(t)}<span class="clip">${esc(clipText(t))}</span></li>`;
+  }).join("") + `</ul>`;
+}
 function renderShow(scroll){
   $("#hTitle").textContent = program.title || "Turnmusikk";
+  const sig = JSON.stringify(items()) + "|" + fileKeys.size;
+  if (sig !== tlSig) { tlSig = sig; buildTimeline(); lastItem = -1; }
   const it = curItem(), n = items().length, st = Show.status;
-  const now = $("#nowCard");
-  now.className = "card now s-" + st;
-  if (!it) { now.innerHTML = `<div class="parti">Tomt program</div><div class="tema">Trykk «Rediger program» for å legge inn partier.</div>`; $("#nextCard").innerHTML = ""; $("#runList").innerHTML = ""; return; }
-
-  let tracksHtml = "";
-  if (it.kind === "info" || !it.tracks.length) tracksHtml = `<div class="nomusic">Ingen musikk – ${it.kind === "info" ? "tale / informasjon" : "ingen sanger lagt inn"}</div>`;
-  else {
-    tracksHtml = `<ul class="tracks">` + it.tracks.map((t, i) => {
-      const cur = i === Show.track && st !== "done" && st !== "end";
-      const playing = cur && (st === "playing" || st === "loading");
-      const past = st === "done" || i < Show.track;
-      const ico = playing ? "▶" : (cur && st === "paused" ? "⏸" : (past ? "✓" : (i + 1) + "."));
-      return `<li data-ti="${i}" class="${cur ? "cur" : ""} ${playing ? "playing" : ""} ${past && !cur ? "past" : ""}"><span class="ico">${ico}</span><span class="tt">${esc(t.title || "(uten navn)")}</span>${srcBadge(t)}<span class="clip">${esc(clipText(t))}</span></li>`;
-    }).join("") + `</ul>`;
-  }
-  const hasMusic = it.kind !== "info" && it.tracks.length > 0;
-  let mainLbl, mainCls = "main", mainDis = false;
   const nextIt = items()[Show.item + 1];
-  if (st === "playing") { mainLbl = "⏸ Pause"; mainCls += " pause"; }
+
+  document.querySelectorAll("#timeline .tl[data-i]").forEach(el => {
+    const i = +el.dataset.i, x = items()[i], isCur = i === Show.item, isNext = i === Show.item + 1;
+    el.className = "tl" + (x.kind === "info" ? " info" : "") + (i < Show.item ? " done" : "") + (isCur ? " cur s-" + st : "") + (isNext ? " nxt" : "") + (el.classList.contains("arrive") && isCur ? " arrive" : "");
+    $(".tl-tagrow", el).innerHTML = isCur ? `<span class="tag-now">NÅ</span><span class="status s-${st}">${STATUS_TXT[st]}</span><span class="label">Nr. ${i + 1} av ${n}</span>`
+      : isNext ? `<span class="tag-next">NESTE</span>` : "";
+    const pad = $(".tl-pad", el), html = innerHtml(x, isCur, st);
+    if (pad._h !== html) { pad.innerHTML = html; pad._h = html; }
+  });
+
+  if (it && Show.item !== lastItem) {
+    const el = $(`#timeline .tl[data-i="${Show.item}"]`);
+    if (lastItem !== -1 && el) { el.classList.remove("arrive"); void el.offsetWidth; el.classList.add("arrive"); setTimeout(() => el.classList.remove("arrive"), 2300); }
+    lastItem = Show.item;
+    if (scroll !== false) glideTo(el);
+  }
+
+  // kontrollpanel
+  const hasMusic = it && it.kind !== "info" && it.tracks.length > 0;
+  let mainLbl, mainCls = "main", mainDis = !it;
+  if (!it) mainLbl = "Tomt program";
+  else if (st === "playing") { mainLbl = "⏸ Pause"; mainCls += " pause"; }
   else if (st === "paused") mainLbl = "▶ Fortsett";
   else if (st === "loading") { mainLbl = "Starter…"; mainDis = true; }
   else if (st === "end") { mainLbl = "Programmet er ferdig"; mainDis = true; }
-  else if (st === "done" || !hasMusic) { mainLbl = nextIt ? "⏭ Gå til neste: " + nextIt.parti : "Avslutt"; mainCls += " go"; if (!nextIt) mainDis = true; }
+  else if (st === "done" || !hasMusic) { mainLbl = nextIt ? "⏭ Gå til neste: " + nextIt.parti : "Slutt på programmet"; mainCls += " go"; if (!nextIt) mainDis = true; }
   else { const t = it.tracks[Show.track]; mainLbl = "▶ Spill: " + (t?.title || "sang"); }
-
-  now.innerHTML = `
-    <div class="row-top"><span class="label">NÅ</span><span class="status s-${st}">${STATUS_TXT[st]}</span><span class="counter">Nr. ${Show.item + 1} av ${n}</span></div>
-    <div class="parti">${esc(it.parti || "(uten navn)")}</div>
-    ${it.tema ? `<div class="tema">${esc(it.tema)}</div>` : ""}
-    ${it.note ? `<div class="note">⚠ ${esc(it.note)}</div>` : ""}
-    ${tracksHtml}
-    <div class="prog" ${hasMusic ? "" : "hidden"}>
-      <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
-      <div class="times"><span class="el" id="tEl">0:00</span><span class="rem" id="tRem">–:––</span></div>
-    </div>
-    <div class="transport">
-      <button id="bPrev" title="Forrige parti (←)">⏮</button>
-      <button id="bRestart" title="Start sangen på nytt (R)" ${hasMusic ? "" : "disabled"}>↻</button>
-      <button id="bMain" class="${mainCls}" ${mainDis ? "disabled" : ""}>${esc(mainLbl)}</button>
-      <button id="bFade" title="Fade ut og stopp (F)" ${st === "playing" || st === "paused" ? "" : "disabled"}>⏹ Fade ut</button>
-      <button id="bNext" title="Neste parti (→)" ${Show.item < n - 1 ? "" : "disabled"}>⏭</button>
-    </div>`;
-
-  // NESTE
-  const nx = $("#nextCard");
-  if (nextIt) {
-    const songs = nextIt.kind === "info" || !nextIt.tracks.length ? "Ingen musikk" :
-      nextIt.tracks.map(t => esc(t.title) + (isPlayable(t) ? "" : ' <span class="src none">mangler</span>')).join(" · ");
-    nx.innerHTML = `<div class="row-top"><span class="label">NESTE</span><span class="counter">Nr. ${Show.item + 2}</span></div>
-      <div class="parti">${esc(nextIt.parti)}</div>${nextIt.tema ? `<div class="tema">${esc(nextIt.tema)}</div>` : ""}
-      <div class="songs">🎵 ${songs}</div>`;
-  } else nx.innerHTML = `<div class="row-top"><span class="label">NESTE</span></div><div class="parti">🎉 Slutt på programmet</div>`;
-
-  // Kjøreplan
-  $("#runList").innerHTML = items().map((x, i) => {
-    let cls = x.kind === "info" ? "info " : "";
-    if (i < Show.item) cls += "done ";
-    if (i === Show.item) cls += "cur " + (st === "playing" ? "playing" : "");
-    if (i === Show.item + 1) cls += "nxt";
-    const miss = x.tracks.filter(t => !isPlayable(t)).length;
-    const total = x.tracks.reduce((a, t) => a + (clipLen(t) || 0), 0);
-    const meta = x.kind === "info" ? "" : (x.tracks.length ? x.tracks.map(t => (t.source === "spotify" ? "🟢 " : "🎵 ") + esc(t.title)).join(" · ") : "Ingen sanger");
-    return `<li data-i="${i}" class="${cls}"><span class="n">${i + 1}</span><span class="p">${esc(x.parti)}${x.tema ? ` <span style="font-weight:400;color:var(--muted)">– ${esc(x.tema)}</span>` : ""}</span><span class="d">${total ? fmt(total) : ""}</span>${meta || miss ? `<span class="m">${meta}${miss ? ` <span class="warn">⚠ ${miss} mangler</span>` : ""}</span>` : ""}</li>`;
-  }).join("");
-  if (scroll !== false) { const c = $("#runList li.cur"); c && c.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  const bm = $("#bMain"); bm.className = mainCls; bm.disabled = mainDis; bm.textContent = mainLbl;
+  $("#bRestart").disabled = !hasMusic;
+  $("#bFade").disabled = !(st === "playing" || st === "paused");
+  $("#bPrev").disabled = Show.item <= 0;
+  $("#bNext").disabled = Show.item >= n - 1;
+  $("#ctrl").className = "s-" + st;
+  const cs = $("#cStatus"); cs.className = "status s-" + st; cs.textContent = STATUS_TXT[st];
+  const t = hasMusic ? it.tracks[Show.track] : null;
+  $("#cTitle").innerHTML = it ? `<span class="muted">${Show.item + 1}. ${esc(it.parti)}</span>${t ? " · " + esc(t.title) : ""}` : "";
+  $("#bar").style.visibility = hasMusic ? "" : "hidden";
   updateMissing();
   updateProgress();
 }
+// myk rulling: holder aktivt parti nær toppen mens boksene animeres
+let glideRaf = 0;
+function glideTo(el){
+  if (!el) return;
+  const box = $("#timeline"), t0 = performance.now();
+  cancelAnimationFrame(glideRaf);
+  const step = now => {
+    const prev = el.previousElementSibling;
+    const target = Math.max(0, el.offsetTop - (prev ? 64 : 16));
+    const k = now - t0 > 900 ? 1 : 0.14;
+    box.scrollTop += (target - box.scrollTop) * k;
+    if (k < 1) glideRaf = requestAnimationFrame(step);
+  };
+  glideRaf = requestAnimationFrame(step);
+}
 function updateProgress(){
-  const fill = $("#fill"); if (!fill) return;
-  const it = curItem(); if (!it || !it.tracks.length) return;
+  const fill = $("#fill"), it = curItem();
+  const remEl = $("#tRem");
+  if (!it || !it.tracks.length || it.kind === "info") { fill.style.width = "0"; remEl.textContent = ""; $("#tEl").textContent = ""; return; }
   const t = it.tracks[Show.track]; if (!t) return;
   const active = Player.owner === "show" && Player.track === t && Player.state !== "idle";
   const start = t.start || 0;
@@ -757,11 +805,10 @@ function updateProgress(){
   const rem = len != null ? Math.max(0, len - el) : null;
   const pct = len ? Math.min(100, el / len * 100) : 0;
   fill.style.width = (Show.status === "done" ? 100 : pct) + "%";
-  const remEl = $("#tRem");
   const cls = active && rem != null ? (rem <= 5 ? "crit" : rem <= 15 ? "warn" : "") : "";
   fill.className = "fill " + cls; remEl.className = "rem " + cls;
   $("#tEl").textContent = fmt(el) + (len != null ? " / " + fmt(len) : "");
-  remEl.textContent = rem != null ? "-" + fmt(rem) : (active ? fmt(el) : "–:––");
+  remEl.textContent = rem != null ? "-" + fmt(rem) : (active ? fmt(el) : "");
 }
 function updateMissing(){
   let miss = 0; for (const it of items()) for (const t of it.tracks) if (!isPlayable(t)) miss++;
@@ -770,7 +817,7 @@ function updateMissing(){
 }
 
 /* ---------- show events ---------- */
-$("#nowCard").addEventListener("click", e => {
+$("#ctrl").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (b) { b.blur();
     if (b.id === "bMain") primary();
@@ -780,8 +827,6 @@ $("#nowCard").addEventListener("click", e => {
     else if (b.id === "bRestart") restartTrack();
     return;
   }
-  const li = e.target.closest(".tracks li");
-  if (li) { const ti = +li.dataset.ti; if (Show.status === "done") { Show.status = "cued"; } playTrack(ti); return; }
   const bar = e.target.closest("#bar");
   if (bar && Player.owner === "show" && Player.state !== "idle") {
     const r = bar.getBoundingClientRect(), k = (e.clientX - r.left) / r.width;
@@ -789,10 +834,14 @@ $("#nowCard").addEventListener("click", e => {
     if (end) Player.seek(s + k * (end - s));
   }
 });
-$("#runList").addEventListener("click", e => {
-  const li = e.target.closest("li"); if (!li) return;
-  const i = +li.dataset.i;
-  if (i === Show.item) return;
+$("#timeline").addEventListener("click", e => {
+  const card = e.target.closest(".tl[data-i]"); if (!card) return;
+  const i = +card.dataset.i;
+  if (i === Show.item) {
+    const li = e.target.closest(".tracks li");
+    if (li) { if (Show.status === "done") Show.status = "cued"; playTrack(+li.dataset.ti); }
+    return;
+  }
   if (Player.owner === "show" && (Player.state === "playing" || Player.state === "paused")) {
     if (!confirm("Musikken spiller nå. Stoppe og hoppe til «" + items()[i].parti + "»?")) return;
   }
