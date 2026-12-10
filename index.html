@@ -122,6 +122,8 @@
   #spDock.hide{left:-9999px;right:auto}
   #spDock .dh{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);padding:0 4px 6px}
   #spDock .dh button{padding:2px 8px}
+  .spSlot{position:absolute;left:-9999px;width:364px}
+  .spSlot.on{position:static}
   #spDock .hint{font-size:12px;color:var(--muted);padding:6px 4px 0}
 
   /* ---------- EDITOR ---------- */
@@ -221,8 +223,8 @@
 
 <div id="spDock" class="hide">
   <div class="dh"><span>Spotify</span><button id="btnDockClose">Skjul</button></div>
-  <div id="spEmbedWrap"><div id="spEmbed"></div></div>
-  <div class="hint" id="spHint">Spilleren lastes første gang en Spotify-sang trengs. For hele sanger: vær innlogget på open.spotify.com i denne nettleseren.</div>
+  <div id="spEmbedWrap"></div>
+  <div class="hint" id="spHint">Spilleren lastes når siden åpnes. For hele sanger: vær innlogget på open.spotify.com i denne nettleseren.</div>
 </div>
 <div id="toast"></div>
 <input type="file" id="relinkInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" multiple hidden>
@@ -386,60 +388,82 @@ function srcBadge(t){
 /* =====================================================================
    Spotify (iFrame-API)
    ===================================================================== */
-const SP = { api:null, ctrl:null, creating:null, readyPromise:null, loadedUri:null, last:null, lastAt:0, dur:null, session:null, failed:false };
+/* To Spotify-spillere («slots») som bytter på: én spiller, den andre forhåndslaster neste sang. */
+function newSlot(n){ return { n, ctrl:null, el:null, creating:null, ready:false, loadedUri:null, loadAt:0, last:null, lastAt:0, dur:null, waiters:[] }; }
+const SP = { api:null, slots:[newSlot(0), newSlot(1)], cur:null, session:null, failed:false, dockShown:false };
+SP.cur = SP.slots[0];
 window.onSpotifyIframeApiReady = (api) => {
   SP.api = api; updateSpPill();
-  const u = preloadCandidate()?.uri || firstSpotifyUri();
-  if (u) spEnsure(u).then(spPreload).catch(() => {});
+  const c = preloadCandidates();
+  const u0 = c[0] || firstSpotifyUri();
+  if (!u0) return;
+  spCreate(SP.slots[0], u0).then(() => spCreate(SP.slots[1], c[1] || u0)).then(spPreload).catch(() => {});
 };
-// Finn neste Spotify-sang som sannsynligvis skal spilles, så den kan lastes på forhånd
-function preloadCandidate(){
-  if (typeof program === "undefined" || !program) return null;
-  const its = items(), cand = [];
+// De neste (inntil 2) Spotify-sangene som sannsynligvis skal spilles
+function preloadCandidates(){
+  if (typeof program === "undefined" || !program) return [];
+  const its = items(), cand = [], out = [];
   const cur = its[Show.item];
   if (cur) cur.tracks.forEach((t, i) => { if (i >= Show.track) cand.push(t); });
-  for (let j = Show.item + 1; j < Math.min(its.length, Show.item + 3); j++) cand.push(...its[j].tracks);
+  for (let j = Show.item + 1; j < Math.min(its.length, Show.item + 4); j++) cand.push(...its[j].tracks);
   for (const t of cand) {
     if (Player.track === t && Player.state !== "idle") continue;
-    if (t.source === "spotify" && spUri(t.spotify)) return { t, uri: spUri(t.spotify) };
+    const u = t.source === "spotify" && spUri(t.spotify);
+    if (u && !out.includes(u)) out.push(u);
+    if (out.length === 2) break;
   }
-  return null;
+  return out;
 }
+function slotBusy(s){ return Player.kind === "spotify" && Player.state !== "idle" && SP.cur === s; }
 function spPreload(){
-  if (!SP.ctrl || SP.session) return;
-  if (Player.kind === "spotify" && Player.state !== "idle") return; // ikke avbryt sang som spiller
-  const c = preloadCandidate();
-  if (!c || SP.loadedUri === c.uri) return;
-  SP.ctrl.loadUri(c.uri, false, c.t.start || 0);
-  SP.loadedUri = c.uri;
+  const free = SP.slots.filter(s => s.ctrl && !slotBusy(s));
+  if (!free.length) return;
+  const want = preloadCandidates();
+  const keep = new Set();
+  for (const u of want) { const s = free.find(s => s.loadedUri === u); if (s) keep.add(s); }
+  for (const u of want) {
+    if (free.some(s => s.loadedUri === u)) continue;
+    const s = free.find(s => !keep.has(s)); if (!s) break;
+    keep.add(s); spLoad(s, u, startOf(u));
+  }
 }
-function waitSpUpdate(ms){
-  return new Promise(res => { const to = setTimeout(done, ms); function done(){ clearTimeout(to); SP.waiters = (SP.waiters || []).filter(f => f !== done); res(); } (SP.waiters = SP.waiters || []).push(done); });
+function startOf(uri){ for (const it of items()) for (const t of it.tracks) if (spUri(t.spotify) === uri) return t.start || 0; return 0; }
+function spLoad(s, uri, st){ s.ctrl.loadUri(uri, false, st || 0); s.loadedUri = uri; s.loadAt = performance.now(); s.last = null; }
+function waitSlot(s, ms, pred){
+  return new Promise(res => {
+    const done = () => { clearTimeout(to); s.waiters = s.waiters.filter(f => f !== check); res(); };
+    const check = d => { if (!pred || pred(d)) done(); };
+    const to = setTimeout(done, ms);
+    s.waiters.push(check);
+  });
 }
 function updateSpPill(){
   const p = $("#spPill");
-  if (SP.ctrl) { p.textContent = "Spotify: klar"; p.className = "pill ok"; }
-  else if (SP.api) { p.textContent = "Spotify: tilgjengelig"; p.className = "pill ok"; }
+  if (SP.slots[0].ready) { p.textContent = "Spotify: klar"; p.className = "pill ok"; }
+  else if (SP.api) { p.textContent = "Spotify: laster spiller…"; p.className = "pill"; }
   else if (SP.failed) { p.textContent = "Spotify: ikke tilgjengelig (internett?)"; p.className = "pill err"; }
   else { p.textContent = "Spotify: laster…"; p.className = "pill"; }
 }
 setTimeout(() => { if (!SP.api) { SP.failed = true; updateSpPill(); } }, 12000);
 
-function spEnsure(uri){
-  if (SP.ctrl) return Promise.resolve();
-  if (SP.creating) return SP.creating;
+function spCreate(s, uri){
+  if (s.ctrl) return Promise.resolve();
+  if (s.creating) return s.creating;
   if (!SP.api) return Promise.reject(new Error("Spotify-spilleren er ikke lastet. Sjekk internettforbindelsen og last siden på nytt."));
-  SP.creating = new Promise((res, rej) => {
-    const to = setTimeout(() => res(), 7000); // fortsett selv om «ready» aldri kommer
-    SP.api.createController($("#spEmbed"), { uri, width: "100%", height: 152 }, ctrl => {
-      SP.ctrl = ctrl; SP.loadedUri = uri;
-      ctrl.addListener("playback_update", e => spUpdate(e.data));
-      ctrl.addListener("ready", () => { clearTimeout(to); updateSpPill(); res(); });
+  const host = document.createElement("div"); host.className = "spSlot"; $("#spEmbedWrap").appendChild(host);
+  const el = document.createElement("div"); host.appendChild(el); s.el = host;
+  s.creating = new Promise(res => {
+    const to = setTimeout(res, 8000); // fortsett selv om «ready» aldri kommer
+    SP.api.createController(el, { uri, width: "100%", height: 152 }, ctrl => {
+      s.ctrl = ctrl; s.loadedUri = uri; s.loadAt = performance.now();
+      ctrl.addListener("playback_update", e => spUpdate(s, e.data));
+      ctrl.addListener("ready", () => { s.ready = true; clearTimeout(to); updateSpPill(); res(); });
     });
   });
-  SP.creating.catch(() => { SP.creating = null; });
-  return SP.creating;
+  showSlot(SP.cur);
+  return s.creating;
 }
+function showSlot(s){ SP.slots.forEach(x => x.el && x.el.classList.toggle("on", x === s)); }
 function firstSpotifyUri(){
   for (const it of program.items) for (const t of it.tracks) { const u = spUri(t.spotify); if (u) return u; }
   return null;
@@ -448,52 +472,70 @@ function firstSpotifyUri(){
 async function spPlay(track, tok){
   const uri = spUri(track.spotify);
   if (!uri) throw new Error("Ugyldig eller manglende Spotify-lenke for «" + track.title + "».");
-  await spEnsure(uri);
+  // Velg spilleren som allerede har sangen lastet, ellers en ledig
+  let s = SP.slots.find(x => x.ctrl && x.loadedUri === uri) || SP.slots.find(x => !x.ctrl) || SP.slots.find(x => x !== SP.cur) || SP.slots[0];
+  await spCreate(s, uri);
   if (tok !== Player.token) return;
+  if (!s.ready) await waitSlot(s, 4000, () => s.ready);
+  if (tok !== Player.token) return;
+  SP.cur = s; showSlot(s);
   if (!SP.dockShown) { SP.dockShown = true; showDock(true); }
-  SP.session = { tok, started:false, seeked:false, t0: performance.now(), uri };
-  SP.last = null; SP.dur = null;
+  SP.session = { tok, started:false, seeked:false, t0: performance.now(), uri, playAt:0, lastPlayUpdate:0 };
+  s.dur = null;
   const st = track.start || 0;
-  if (SP.loadedUri !== uri) { SP.ctrl.loadUri(uri, false, st); SP.loadedUri = uri; await waitSpUpdate(1500); }
-  else if (st) SP.ctrl.seek(st);   // allerede forhåndslastet – start nesten umiddelbart
+  const matches = d => !d.playingURI || d.playingURI === uri;
+  if (s.loadedUri !== uri) {
+    spLoad(s, uri, st);
+    // vent til den nye sangen faktisk er lastet før vi trykker spill
+    await waitSlot(s, 3000, d => matches(d) && performance.now() - s.loadAt > 150 && d.duration > 0);
+  } else {
+    const age = performance.now() - s.loadAt;
+    if (!s.last && age < 3000) await waitSlot(s, 3000 - age, d => matches(d) && d.duration > 0);
+    if (st && (!s.last || Math.abs(s.last.position - st * 1000) > 1500)) s.ctrl.seek(st);
+  }
   if (tok !== Player.token) return;
-  SP.ctrl.play();
-  // Vent på at Spotify faktisk spiller. Prøv play() igjen bare én gang, og bare hvis den ikke er i gang med å laste.
-  let retried = false;
-  for (let i = 0; i < 40; i++) {
-    await sleep(250);
-    if (tok !== Player.token || !SP.session || SP.session.tok !== tok) return;
-    if (SP.session.started) return;
-    const buffering = SP.last && SP.last.isBuffering;
-    if (!retried && i >= 16 && !buffering) { retried = true; SP.ctrl.play(); }
+  s.ctrl.play(); SP.session.playAt = performance.now();
+  // Prøv play() på nytt bare hvis Spotify tydelig ikke har reagert (maks 2 ganger)
+  let retries = 0, lastTry = performance.now();
+  for (let i = 0; i < 60; i++) {
+    await sleep(200);
+    const ss = SP.session;
+    if (tok !== Player.token || !ss || ss.tok !== tok) return;
+    if (ss.started) return;
+    const now = performance.now(), d = s.last;
+    const answered = ss.lastPlayUpdate > lastTry;            // fått melding etter siste play()
+    const idle = answered && d && d.isPaused && !d.isBuffering && now - lastTry > 1200;
+    const silent = !answered && now - lastTry > 2500;
+    if (retries < 2 && (idle || silent)) { retries++; lastTry = now; s.ctrl.play(); }
   }
   showDock(true);
   throw new Error("Spotify startet ikke av seg selv. Trykk ▶ i Spotify-spilleren øverst til høyre (første gang kan nettleseren kreve et klikk der).");
 }
-function spUpdate(d){
-  SP.last = d; SP.lastAt = performance.now();
-  if (SP.waiters && SP.waiters.length) SP.waiters.slice().forEach(f => f());
-  const s = SP.session;
-  if (!s || s.tok !== Player.token || Player.kind !== "spotify") return;
+function spUpdate(s, d){
+  s.last = d; s.lastAt = performance.now();
+  if (s.waiters.length) s.waiters.slice().forEach(f => f(d));
+  const ss = SP.session;
+  if (s !== SP.cur || !ss || ss.tok !== Player.token || Player.kind !== "spotify") return;
   // ignorer meldinger som gjelder forrige sang
-  if (d.playingURI ? d.playingURI !== s.uri : performance.now() - s.t0 < 300) return;
-  if (d.duration) SP.dur = d.duration / 1000;
+  if (d.playingURI ? d.playingURI !== ss.uri : performance.now() - ss.t0 < 300) return;
+  ss.lastPlayUpdate = performance.now();
+  if (d.duration) s.dur = d.duration / 1000;
   const tr = Player.track;
   if (!d.isPaused && !d.isBuffering) {
-    if (!s.started) {
-      s.started = true; Player.setState("playing");
-      if (SP.dur && SP.dur > 28 && SP.dur < 31.5) {
+    if (!ss.started) {
+      ss.started = true; Player.setState("playing");
+      if (s.dur && s.dur > 28 && s.dur < 31.5) {
         toast("Spotify ser ut til å spille bare 30 sek forhåndsvisning. Logg inn på open.spotify.com i denne nettleseren (og last siden på nytt) for hele sanger.", "error", 9000);
         showDock(true);
-      } else if (tr && SP.dur) { tr.duration = SP.dur; save(); }
+      } else if (tr && s.dur) { tr.duration = s.dur; save(); }
     } else if (Player.state === "paused") Player.setState("playing");
   }
-  if (s.started && !s.seeked) {
-    s.seeked = true;
+  if (ss.started && !ss.seeked) {
+    ss.seeked = true;
     const st = tr?.start || 0;
-    if (st > 0 && d.position < st * 1000 - 2000) SP.ctrl.seek(st);
+    if (st > 0 && d.position < st * 1000 - 2000) s.ctrl.seek(st);
   }
-  if (s.started && Player.state === "playing") {
+  if (ss.started && Player.state === "playing") {
     if (d.isPaused) {
       if (d.position === 0 || (d.duration && d.duration - d.position < 1500)) Player._ended();
       else Player.setState("paused"); // pauset i Spotify-spilleren
@@ -512,15 +554,16 @@ const Player = {
   setState(s){ this.state = s; onPlayerState(); },
   duration(){
     if (this.kind === "file") return isFinite(this.audio.duration) ? this.audio.duration : null;
-    if (this.kind === "spotify") return SP.dur;
+    if (this.kind === "spotify") return SP.cur.dur;
     return null;
   },
   position(){
     if (this.kind === "file") return this.audio.currentTime;
     if (this.kind === "spotify") {
-      if (!SP.last) return this.track?.start || 0;
-      let p = SP.last.position / 1000;
-      if (this.state === "playing" && !SP.last.isPaused) p += (performance.now() - SP.lastAt) / 1000;
+      const s = SP.cur;
+      if (!s.last || !SP.session || !SP.session.started) return this.track?.start || 0;
+      let p = s.last.position / 1000;
+      if (this.state === "playing" && !s.last.isPaused) p += (performance.now() - s.lastAt) / 1000;
       return p;
     }
     return 0;
@@ -535,6 +578,7 @@ const Player = {
     const tok = ++this.token;
     this.track = track; this.kind = track.source; this.owner = owner;
     this.endedFired = false; this.fading = false;
+    this.loadStart = performance.now();
     this.setState("loading");
     try {
       if (track.source === "file") {
@@ -560,17 +604,17 @@ const Player = {
   pause(){
     if (this.state !== "playing") return;
     this.cancelFade();
-    if (this.kind === "file") this.audio.pause(); else SP.ctrl?.pause();
+    if (this.kind === "file") this.audio.pause(); else SP.cur.ctrl?.pause();
     this.setState("paused");
   },
   resume(){
     if (this.state !== "paused") return;
-    if (this.kind === "file") { this.audio.volume = 1; this.audio.play(); } else SP.ctrl?.resume();
+    if (this.kind === "file") { this.audio.volume = 1; this.audio.play(); } else SP.cur.ctrl?.resume();
     this.setState("playing");
   },
   seek(sec){
     if (this.kind === "file") this.audio.currentTime = sec;
-    else if (this.kind === "spotify" && SP.ctrl) { SP.ctrl.seek(sec); if (SP.last) { SP.last = { ...SP.last, position: sec * 1000 }; SP.lastAt = performance.now(); } }
+    else if (this.kind === "spotify" && SP.cur.ctrl) { const s = SP.cur; s.ctrl.seek(sec); if (s.last) { s.last = { ...s.last, position: sec * 1000 }; s.lastAt = performance.now(); } }
   },
   cancelFade(){ clearInterval(this.fadeTimer); this.fadeTimer = null; this.fading = false; this.audio.volume = 1; },
   fadeOut(sec, then){
@@ -595,7 +639,7 @@ const Player = {
     this.token++;
     clearInterval(this.fadeTimer); this.fadeTimer = null; this.fading = false;
     this.audio.pause(); this.audio.volume = 1;
-    if (this.kind === "spotify" && SP.ctrl && this.state !== "idle") SP.ctrl.pause();
+    if (this.kind === "spotify" && SP.cur.ctrl && this.state !== "idle") SP.cur.ctrl.pause();
     SP.session = null;
     if (this.state !== "idle") this.setState("idle");
   },
@@ -832,6 +876,7 @@ function glideTo(el){
 }
 function updateProgress(){
   const fill = $("#fill"), it = curItem();
+  if (Show.status === "loading" && Player.loadStart) { const sec = Math.floor((performance.now() - Player.loadStart) / 1000); $("#cStatus").textContent = "STARTER…" + (sec >= 1 ? " " + sec + " s" : ""); }
   const remEl = $("#tRem");
   if (!it || !it.tracks.length || it.kind === "info") { fill.style.width = "0"; remEl.textContent = ""; $("#tEl").textContent = ""; return; }
   const t = it.tracks[Show.track]; if (!t) return;
@@ -906,7 +951,7 @@ window.addEventListener("beforeunload", e => { if (Player.state === "playing") {
 /* ---------- Spotify-dock ---------- */
 function showDock(on){
   $("#spDock").classList.toggle("hide", !on);
-  if (on && !SP.ctrl && SP.api) { const u = firstSpotifyUri(); if (u) spEnsure(u).catch(err => toast(err.message, "error")); else $("#spHint").textContent = "Legg inn en Spotify-lenke i programmet først, så vises spilleren her."; }
+  if (on && !SP.cur.ctrl && SP.api) { const u = firstSpotifyUri(); if (u) spCreate(SP.cur, u).catch(err => toast(err.message, "error")); else $("#spHint").textContent = "Legg inn en Spotify-lenke i programmet først, så vises spilleren her."; }
 }
 $("#btnDock").onclick = () => showDock($("#spDock").classList.contains("hide"));
 $("#btnDockClose").onclick = () => showDock(false);
