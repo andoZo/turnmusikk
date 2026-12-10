@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turnmusikk – avspilling etter program</title>
+<style>
+  :root{
+    --bg:#eef1f6; --card:#ffffff; --card2:#f3f5f9; --line:#cfd6e2; --text:#1a2130; --muted:#5d6a80;
+    --green:#16a34a; --amber:#d97706; --orange:#ea580c; --blue:#2563eb; --red:#dc2626; --spotify:#15803d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column}
+  button{font:inherit;color:inherit;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+  button:hover{border-color:#9aa6ba;background:#e6eaf1}
+  button:disabled{opacity:.4;cursor:default}
+  input,select,textarea{font:inherit;color:var(--text);background:#fff;border:1px solid #bcc5d3;border-radius:8px;padding:6px 8px}
+  input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px}
+  input.bad{border-color:var(--red)}
+  [hidden]{display:none!important}
+
+  header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);background:#fff;flex-wrap:wrap;box-shadow:0 1px 4px #0000000d}
+  header .title{font-weight:700;font-size:20px;margin-right:auto}
+  .pill{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.ok{color:var(--spotify);border-color:#86d3a1;background:#effaf3}
+  .pill.warn{color:#9a5b00;border-color:#f0c66b;background:#fff8e6;cursor:pointer}
+  .pill.err{color:var(--red);border-color:#f2a7a7;background:#fff1f1}
+  #clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;min-width:70px;text-align:right}
+
+  /* ---------- SHOW ---------- */
+  #showView{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px;min-height:0}
+  .left{display:flex;flex-direction:column;gap:16px;min-height:0}
+  .card{background:var(--card);border-radius:18px;padding:20px 24px;border:1px solid var(--line);box-shadow:0 2px 10px #1a21300f}
+  .now{border-left:14px solid var(--amber);flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .now.s-playing{border-left-color:var(--green)}
+  .now.s-loading{border-left-color:var(--blue)}
+  .now.s-paused{border-left-color:var(--orange)}
+  .now.s-done,.now.s-end{border-left-color:#9aa4b5}
+  .row-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .label{font-size:15px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
+  .status{font-weight:800;font-size:15px;letter-spacing:.08em;padding:4px 12px;border-radius:8px;background:#fff3d6;color:#9a5b00}
+  .status.s-playing{background:#dcf7e5;color:#15803d}
+  .status.s-loading{background:#e0ebff;color:#1d4ed8}
+  .status.s-paused{background:#ffe8d6;color:#c2410c}
+  .status.s-done,.status.s-end{background:#e7eaf0;color:#5d6a80}
+  .counter{margin-left:auto;color:var(--muted);font-size:15px}
+  .parti{font-size:clamp(38px,5.2vw,76px);font-weight:800;line-height:1.05}
+  .tema{font-size:clamp(20px,2.2vw,30px);color:#3c475a}
+  .note{background:#fdecec;border:1px solid #f0a3a3;color:#a11b1b;border-radius:10px;padding:8px 12px;font-weight:700;font-size:18px}
+  .tracks{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .tracks li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:var(--card2);border:1px solid #e1e6ee;cursor:pointer;font-size:19px}
+  .tracks li:hover{border-color:#9aa6ba}
+  .tracks li.cur{border:2px solid var(--amber);background:#fff8e8}
+  .tracks li.cur.playing{border-color:var(--green);background:#eafaf0}
+  .tracks li.past{opacity:.45}
+  .tracks li .ico{width:22px;text-align:center}
+  .tracks li .tt{flex:1;font-weight:600}
+  .src{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:#e3e8f1;color:#3c475a;white-space:nowrap}
+  .src.sp{background:#dcf7e5;color:#15803d}
+  .src.none{background:#fde2e2;color:#b91c1c}
+  .clip{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .nomusic{font-size:22px;color:var(--muted);padding:10px 0}
+
+  .prog{margin-top:auto}
+  .bar{position:relative;height:22px;border-radius:11px;background:#e3e8f0;border:1px solid var(--line);overflow:hidden;cursor:pointer}
+  .fill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#4ade80,var(--green))}
+  .fill.warn{background:linear-gradient(90deg,#fbbf24,var(--amber))}
+  .fill.crit{background:linear-gradient(90deg,#f87171,var(--red))}
+  .times{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-variant-numeric:tabular-nums}
+  .times .el{color:var(--muted);font-size:18px}
+  .times .rem{font-size:clamp(34px,4vw,56px);font-weight:800}
+  .times .rem.warn{color:var(--amber)} .times .rem.crit{color:var(--red)}
+  .transport{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .transport button{font-size:18px;padding:12px 18px}
+  .transport .main{flex:1;min-width:240px;font-size:24px;font-weight:800;background:#16a34a;border-color:#15803d;color:#fff}
+  .transport .main:hover{filter:brightness(1.07)}
+  .transport .main.pause{background:#f59e0b;border-color:#d97706;color:#1a2130}
+  .transport .main.go{background:#2563eb;border-color:#1d4ed8;color:#fff}
+
+  .next{border-left:14px solid var(--blue)}
+  .next .parti{font-size:clamp(26px,3vw,42px)}
+  .next .tema{font-size:20px}
+  .next .songs{color:var(--muted);margin-top:4px;font-size:17px}
+
+  aside.right{display:flex;flex-direction:column;min-height:0;padding:16px}
+  aside h3{margin:0 0 10px;font-size:15px;letter-spacing:.12em;color:var(--muted)}
+  #runList{list-style:none;margin:0;padding:0;overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px}
+  #runList li{display:grid;grid-template-columns:30px 1fr auto;gap:2px 8px;padding:8px 10px;border-radius:10px;background:var(--card2);border:1px solid #e1e6ee;cursor:pointer}
+  #runList li:hover{border-color:var(--line)}
+  #runList li .n{color:var(--muted);font-variant-numeric:tabular-nums;grid-row:span 2}
+  #runList li .p{font-weight:700}
+  #runList li .m{grid-column:2/4;font-size:13px;color:var(--muted)}
+  #runList li .d{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  #runList li.info .p{font-style:italic;font-weight:500;color:#3c475a}
+  #runList li.done{opacity:.4}
+  #runList li.cur{border:2px solid var(--amber);background:#fff8e8}
+  #runList li.cur.playing{border-color:var(--green);background:#eafaf0}
+  #runList li.nxt{border-color:var(--blue);border-style:dashed}
+  #runList li .warn{color:#b91c1c}
+
+  footer{padding:6px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;gap:18px;flex-wrap:wrap}
+  kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:12px;color:var(--text)}
+
+  /* ---------- SPOTIFY DOCK ---------- */
+  #spDock{position:fixed;right:16px;bottom:44px;width:380px;z-index:50;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 10px 40px #0003}
+  #spDock.hide{left:-9999px;right:auto}
+  #spDock .dh{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);padding:0 4px 6px}
+  #spDock .dh button{padding:2px 8px}
+  #spDock .hint{font-size:12px;color:var(--muted);padding:6px 4px 0}
+
+  /* ---------- EDITOR ---------- */
+  #editView{flex:1;overflow:auto;padding:16px 18px 80px}
+  .ebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:-16px;background:var(--bg);padding:12px 0;z-index:5;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .ebar .grow{flex:1}
+  .ebar .done-btn{background:#16a34a;border-color:#15803d;color:#fff;font-weight:700}
+  .settings{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 18px;padding:12px 16px;background:var(--card);border:2px solid #b8c2d3;border-radius:12px;font-size:14px}
+  .settings label{display:flex;align-items:center;gap:6px}
+  .settings input[type=number]{width:64px}
+  .help{background:#eef4ff;border:1px solid #bcd0f5;border-radius:12px;padding:10px 16px;font-size:14px;color:#2b3a55;margin-bottom:14px}
+  .help summary{cursor:pointer;font-weight:700}
+  .eitem{background:var(--card);border:2px solid #b8c2d3;border-left:8px solid var(--blue);border-radius:14px;padding:0;margin-bottom:16px;box-shadow:0 2px 8px #1a213012;overflow:hidden}
+  .eitem:hover{border-color:#94a2ba;border-left-color:var(--blue)}
+  .eitem.info{border-left-color:#9aa4b5;background:#fafbfd}
+  .eitem.info .ehead{background:#f1f3f7;border-bottom:none}
+  .ehead{display:grid;grid-template-columns:34px 130px 1.2fr 1fr 1.4fr auto;gap:8px;align-items:center;background:#e9effa;padding:10px 14px;border-bottom:2px solid #c9d4e6}
+  .ehead input[data-f=parti]{font-weight:700}
+  .ehead .num{background:var(--blue);color:#fff;font-weight:800;text-align:center;border-radius:50%;width:30px;height:30px;line-height:30px}
+  .eitem.info .ehead .num{background:#9aa4b5}
+  .tools{display:flex;gap:4px}
+  .tools button{padding:5px 9px}
+  .etracks{padding:10px 14px 12px 56px;display:flex;flex-direction:column;gap:6px}
+  .etrack{display:grid;grid-template-columns:22px 1.3fr 110px 1.6fr 74px 74px 58px auto;gap:6px;align-items:center;background:#f7f9fc;border:1px solid #c9d1de;border-radius:10px;padding:6px 8px}
+  .etrack.drag{border-color:var(--blue);background:#e0ebff}
+  .etrack .tn{color:var(--muted);text-align:center;font-size:13px}
+  .etrack .fileCell{display:flex;align-items:center;gap:6px;min-width:0}
+  .etrack .fileCell span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#3c475a}
+  .etrack .fileCell span.miss{color:#b91c1c}
+  .etrack input[type=text]{width:100%}
+  .etrack .tinp{text-align:center;font-variant-numeric:tabular-nums}
+  .etrack .mini{font-size:11px;color:var(--muted);text-align:center}
+  .pv{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 4px 2px;font-size:14px}
+  .pv .pt{font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;min-width:120px}
+  .pv .bar{flex:1;min-width:160px;height:14px}
+  .addTrack{align-self:flex-start;font-size:14px;padding:5px 12px}
+  .thead{display:grid;grid-template-columns:22px 1.3fr 110px 1.6fr 74px 74px 58px auto;gap:6px;font-size:11px;color:var(--muted);padding:0 8px;letter-spacing:.05em}
+
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .t{background:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:10px;box-shadow:0 8px 30px #0003;max-width:640px;pointer-events:auto}
+  .t.error{background:#fdecec;border-color:#f0a3a3;color:#8f1515}
+  .t.ok{background:#e6f8ec;border-color:#86d3a1;color:#14532d}
+
+  @media (max-width:1000px){
+    #showView{grid-template-columns:1fr}
+    .ehead{grid-template-columns:30px 1fr 1fr;}
+    .etrack,.thead{grid-template-columns:22px 1fr 1fr}
+    .thead{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="title" id="hTitle">Turnmusikk</div>
+  <span class="pill warn" id="missPill" hidden></span>
+  <span class="pill" id="spPill">Spotify: laster…</span>
+  <button id="btnDock" title="Vis/skjul Spotify-spilleren (for innlogging og kontroll)">Spotify-spiller</button>
+  <button id="btnEdit">✎ Rediger program</button>
+  <span id="clock">--:--</span>
+</header>
+
+<main id="showView">
+  <section class="left">
+    <div class="card now" id="nowCard"></div>
+    <div class="card next" id="nextCard"></div>
+  </section>
+  <aside class="card right">
+    <h3>KJØREPLAN</h3>
+    <ol id="runList"></ol>
+  </aside>
+</main>
+
+<main id="editView" hidden></main>
+
+<footer id="keys">
+  <span><kbd>Mellomrom</kbd> spill / pause / neste</span>
+  <span><kbd>F</kbd> fade ut og stopp</span>
+  <span><kbd>Esc</kbd> stopp straks</span>
+  <span><kbd>→</kbd> neste parti</span>
+  <span><kbd>←</kbd> forrige parti</span>
+  <span><kbd>R</kbd> start sangen på nytt</span>
+</footer>
+
+<div id="spDock" class="hide">
+  <div class="dh"><span>Spotify</span><button id="btnDockClose">Skjul</button></div>
+  <div id="spEmbedWrap"><div id="spEmbed"></div></div>
+  <div class="hint" id="spHint">Spilleren lastes første gang en Spotify-sang trengs. For hele sanger: vær innlogget på open.spotify.com i denne nettleseren.</div>
+</div>
+<div id="toast"></div>
+<input type="file" id="relinkInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" multiple hidden>
+<input type="file" id="importInput" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* =====================================================================
+   Hjelpere
+   ===================================================================== */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function fmt(sec){
+  if (sec == null || !isFinite(sec)) return "–:––";
+  const neg = sec < 0; sec = Math.abs(sec);
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return (neg ? "-" : "") + m + ":" + String(s).padStart(2, "0");
+}
+function fmtIn(sec){ // for input fields, keeps tenths when present
+  if (sec == null || sec === "") return "";
+  const m = Math.floor(sec / 60), s = sec - m * 60;
+  const ss = (Math.round(s * 10) / 10);
+  return m + ":" + (ss < 10 ? "0" : "") + (Number.isInteger(ss) ? ss : ss.toFixed(1));
+}
+function parseTime(str){
+  str = String(str ?? "").trim().replace(",", ".");
+  if (!str) return null;
+  const parts = str.split(":");
+  if (parts.length > 3 || parts.some(p => p === "" || isNaN(p))) return NaN;
+  return parts.reduce((acc, p) => acc * 60 + parseFloat(p), 0);
+}
+function toast(msg, kind="", ms=4000){
+  const el = document.createElement("div");
+  el.className = "t " + kind; el.textContent = msg;
+  $("#toast").appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+function spUri(link){
+  if (!link) return null;
+  link = link.trim();
+  let m = link.match(/^spotify:track:([A-Za-z0-9]{22})$/);
+  if (m) return "spotify:track:" + m[1];
+  m = link.match(/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-zA-Z]{2})?\/)?track\/([A-Za-z0-9]{22})/);
+  if (m) return "spotify:track:" + m[1];
+  return null;
+}
+
+/* =====================================================================
+   Lagring: program i localStorage, lydfiler i IndexedDB
+   ===================================================================== */
+const LS_KEY = "turnmusikk.program.v1";
+const DB = {
+  db: null,
+  open(){
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("turnmusikk", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("files");
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(mode, fn){
+    return new Promise((res, rej) => {
+      const t = this.db.transaction("files", mode), st = t.objectStore("files");
+      const req = fn(st);
+      t.oncomplete = () => res(req && req.result);
+      t.onerror = () => rej(t.error);
+    });
+  },
+  put(key, val){ return this.tx("readwrite", s => s.put(val, key)); },
+  get(key){ return this.tx("readonly", s => s.get(key)); },
+  del(key){ return this.tx("readwrite", s => s.delete(key)); },
+  keys(){ return this.tx("readonly", s => s.getAllKeys()); },
+};
+let fileKeys = new Set();
+const urlCache = new Map();
+async function getFileURL(key){
+  if (urlCache.has(key)) return urlCache.get(key);
+  const rec = await DB.get(key);
+  if (!rec) return null;
+  const url = URL.createObjectURL(rec.blob);
+  urlCache.set(key, url);
+  return url;
+}
+async function storeFile(file){
+  const key = "f_" + uid();
+  await DB.put(key, { name: file.name, type: file.type, blob: file });
+  fileKeys.add(key);
+  return key;
+}
+function audioDuration(file){
+  return new Promise(res => {
+    const a = new Audio(); const u = URL.createObjectURL(file);
+    a.preload = "metadata"; a.src = u;
+    a.onloadedmetadata = () => { res(a.duration); URL.revokeObjectURL(u); };
+    a.onerror = () => { res(null); URL.revokeObjectURL(u); };
+  });
+}
+
+function T(title, source="file", extra={}){ return { id: uid(), title, source, fileKey:null, fileName:"", spotify:"", start:0, end:null, fade:null, duration:null, ...extra }; }
+function I(parti, tema, tracks=[], note=""){ return { id: uid(), kind:"num", parti, tema, note, tracks }; }
+function INFO(parti, note=""){ return { id: uid(), kind:"info", parti, tema:"", note, tracks:[] }; }
+function exampleProgram(){
+  return {
+    title: "Juleavslutning 2026",
+    settings: { autoNextTrack: true, autoCueNext: true, defaultFade: 3, stopFade: 2.5 },
+    items: [
+      I("Innmarsj", "Alle partier marsjerer inn", [
+        T("Nå tennes tusen julelys"),
+        T("Santa Lucia (Jul i Svingen)", "spotify"),
+      ], "Santa Lucia: SPILL HELE SANGEN UT – det skal synges"),
+      INFO("Velkommen ved Lise"),
+      I("Akrobatikk (ungdom)", "Stjernestøv", [T("Stjernestøv (Aurora)", "spotify")]),
+      I("Foreldre og barn", "Snømenn", [T("Snømenn")]),
+      I("Jenter 4–6 år", "Julemorgen", [T("Det skal bli jul (Kutoppen)", "spotify")]),
+      I("Paraturn", "", [T("Når snøen smelter (Astrid S)", "spotify"), T("Svingensongen (Odd Nordstoga)", "spotify")]),
+      I("Gutter 4–6 år og «Triks og Miks»", "", [T("Lydfil")]),
+      I("Jenter 1. klasse", "Havfruer", [T("Havfruer")]),
+      I("4.–7. klasse", "Pirater", [T("Pirater")]),
+      I("13–18 år", "Mareritt", [T("Mareritt")]),
+      I("Jenter 2. klasse", "Gazelle fra Zootropolis", [T("Gazelle")]),
+      I("Jenter 3. klasse", "Blomster", [T("Blomster")]),
+      I("Akrobatikk", "Panter", [T("Panter")]),
+      I("Fellesnummer (alle partier)", "Engler i sne", [T("Engler i sne")]),
+      INFO("Avslutning ved styret"),
+    ],
+  };
+}
+let program;
+function loadProgram(){
+  try { program = JSON.parse(localStorage.getItem(LS_KEY)); } catch { program = null; }
+  if (!program || !Array.isArray(program.items)) program = exampleProgram();
+  program.settings = Object.assign({ autoNextTrack:true, autoCueNext:true, defaultFade:3, stopFade:2.5 }, program.settings || {});
+}
+let saveTimer;
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => localStorage.setItem(LS_KEY, JSON.stringify(program)), 200); }
+
+function isPlayable(t){
+  if (!t) return false;
+  if (t.source === "file") return !!(t.fileKey && fileKeys.has(t.fileKey));
+  if (t.source === "spotify") return !!spUri(t.spotify);
+  return false;
+}
+function clipLen(t){
+  const d = t.duration;
+  const end = (t.end != null && (!d || t.end < d)) ? t.end : d;
+  return end != null ? Math.max(0, end - (t.start || 0)) : null;
+}
+function clipText(t){
+  const s = t.start || 0, e = t.end;
+  if (!s && e == null) return t.duration ? "hele · " + fmt(t.duration) : "hele sangen";
+  return fmt(s) + "–" + (e != null ? fmt(e) : "slutt") + (clipLen(t) != null ? " · " + fmt(clipLen(t)) : "");
+}
+function srcBadge(t){
+  if (!isPlayable(t)) return `<span class="src none">${t.source === "spotify" ? "Spotify-lenke mangler" : "Lydfil mangler"}</span>`;
+  return t.source === "spotify" ? `<span class="src sp">Spotify</span>` : `<span class="src">Lydfil</span>`;
+}
+
+/* =====================================================================
+   Spotify (iFrame-API)
+   ===================================================================== */
+const SP = { api:null, ctrl:null, creating:null, readyPromise:null, loadedUri:null, last:null, lastAt:0, dur:null, session:null, failed:false };
+window.onSpotifyIframeApiReady = (api) => { SP.api = api; updateSpPill(); };
+function updateSpPill(){
+  const p = $("#spPill");
+  if (SP.ctrl) { p.textContent = "Spotify: klar"; p.className = "pill ok"; }
+  else if (SP.api) { p.textContent = "Spotify: tilgjengelig"; p.className = "pill ok"; }
+  else if (SP.failed) { p.textContent = "Spotify: ikke tilgjengelig (internett?)"; p.className = "pill err"; }
+  else { p.textContent = "Spotify: laster…"; p.className = "pill"; }
+}
+setTimeout(() => { if (!SP.api) { SP.failed = true; updateSpPill(); } }, 12000);
+
+function spEnsure(uri){
+  if (SP.ctrl) return Promise.resolve();
+  if (SP.creating) return SP.creating;
+  if (!SP.api) return Promise.reject(new Error("Spotify-spilleren er ikke lastet. Sjekk internettforbindelsen og last siden på nytt."));
+  SP.creating = new Promise((res, rej) => {
+    const to = setTimeout(() => res(), 7000); // fortsett selv om «ready» aldri kommer
+    SP.api.createController($("#spEmbed"), { uri, width: "100%", height: 152 }, ctrl => {
+      SP.ctrl = ctrl; SP.loadedUri = uri;
+      ctrl.addListener("playback_update", e => spUpdate(e.data));
+      ctrl.addListener("ready", () => { clearTimeout(to); updateSpPill(); res(); });
+    });
+  });
+  SP.creating.catch(() => { SP.creating = null; });
+  return SP.creating;
+}
+function firstSpotifyUri(){
+  for (const it of program.items) for (const t of it.tracks) { const u = spUri(t.spotify); if (u) return u; }
+  return null;
+}
+
+async function spPlay(track, tok){
+  const uri = spUri(track.spotify);
+  if (!uri) throw new Error("Ugyldig eller manglende Spotify-lenke for «" + track.title + "».");
+  await spEnsure(uri);
+  if (tok !== Player.token) return;
+  if (!SP.dockShown) { SP.dockShown = true; showDock(true); }
+  SP.session = { tok, started:false, seeked:false, t0: performance.now(), uri };
+  SP.last = null; SP.dur = null;
+  const st = track.start || 0;
+  if (SP.loadedUri !== uri) { SP.ctrl.loadUri(uri, false, st); SP.loadedUri = uri; await sleep(800); }
+  else { SP.ctrl.seek(st); await sleep(150); }
+  if (tok !== Player.token) return;
+  SP.ctrl.play();
+  for (let i = 0; i < 20; i++) {
+    await sleep(500);
+    if (tok !== Player.token || !SP.session || SP.session.tok !== tok) return;
+    if (SP.session.started) return;
+    if (i % 4 === 3) SP.ctrl.play();
+  }
+  showDock(true);
+  throw new Error("Spotify startet ikke av seg selv. Trykk ▶ i Spotify-spilleren nede til høyre (første gang kan nettleseren kreve et klikk der).");
+}
+function spUpdate(d){
+  SP.last = d; SP.lastAt = performance.now();
+  const s = SP.session;
+  if (!s || s.tok !== Player.token || Player.kind !== "spotify") return;
+  if (performance.now() - s.t0 < 500) return; // ignorer gamle meldinger fra forrige sang
+  if (d.duration) SP.dur = d.duration / 1000;
+  const tr = Player.track;
+  if (!d.isPaused && !d.isBuffering && d.position > 0) {
+    if (!s.started) {
+      s.started = true; Player.setState("playing");
+      if (SP.dur && SP.dur > 28 && SP.dur < 31.5) {
+        toast("Spotify ser ut til å spille bare 30 sek forhåndsvisning. Logg inn på open.spotify.com i denne nettleseren (og last siden på nytt) for hele sanger.", "error", 9000);
+        showDock(true);
+      } else if (tr && SP.dur) { tr.duration = SP.dur; save(); }
+    } else if (Player.state === "paused") Player.setState("playing");
+  }
+  if (s.started && !s.seeked) {
+    s.seeked = true;
+    const st = tr?.start || 0;
+    if (st > 0 && d.position < st * 1000 - 2000) SP.ctrl.seek(st);
+  }
+  if (s.started && Player.state === "playing") {
+    if (d.isPaused) {
+      if (d.position === 0 || (d.duration && d.duration - d.position < 1500)) Player._ended();
+      else Player.setState("paused"); // pauset i Spotify-spilleren
+    } else if (d.duration && d.position >= d.duration - 250) Player._ended();
+  }
+}
+
+/* =====================================================================
+   Avspiller (felles for lydfil og Spotify)
+   ===================================================================== */
+const Player = {
+  audio: new Audio(),
+  kind: null, track: null, state: "idle", owner: null, token: 0,
+  fadeTimer: null, fading: false, endedFired: false,
+  onEnded: null,
+  setState(s){ this.state = s; onPlayerState(); },
+  duration(){
+    if (this.kind === "file") return isFinite(this.audio.duration) ? this.audio.duration : null;
+    if (this.kind === "spotify") return SP.dur;
+    return null;
+  },
+  position(){
+    if (this.kind === "file") return this.audio.currentTime;
+    if (this.kind === "spotify") {
+      if (!SP.last) return this.track?.start || 0;
+      let p = SP.last.position / 1000;
+      if (this.state === "playing" && !SP.last.isPaused) p += (performance.now() - SP.lastAt) / 1000;
+      return p;
+    }
+    return 0;
+  },
+  clipEnd(){
+    const d = this.duration(), e = this.track?.end;
+    return (e != null && (!d || e < d)) ? e : d;
+  },
+  async play(track, owner){
+    this.hardStop();
+    const tok = ++this.token;
+    this.track = track; this.kind = track.source; this.owner = owner;
+    this.endedFired = false; this.fading = false;
+    this.setState("loading");
+    try {
+      if (track.source === "file") {
+        const url = await getFileURL(track.fileKey);
+        if (tok !== this.token) return;
+        if (!url) throw new Error("Fant ikke lydfilen «" + (track.fileName || track.title) + "». Velg den på nytt under Rediger program.");
+        const a = this.audio;
+        a.volume = 1;
+        if (a.src !== url) { a.src = url; await waitMeta(a); }
+        if (tok !== this.token) return;
+        a.currentTime = track.start || 0;
+        await a.play();
+        if (tok !== this.token) { a.pause(); return; }
+        if (isFinite(a.duration) && track.duration !== a.duration) { track.duration = a.duration; save(); }
+        this.setState("playing");
+      } else if (track.source === "spotify") {
+        await spPlay(track, tok);
+      }
+    } catch (err) {
+      if (tok === this.token) { this.setState("idle"); toast(err.message || String(err), "error", 8000); }
+    }
+  },
+  pause(){
+    if (this.state !== "playing") return;
+    this.cancelFade();
+    if (this.kind === "file") this.audio.pause(); else SP.ctrl?.pause();
+    this.setState("paused");
+  },
+  resume(){
+    if (this.state !== "paused") return;
+    if (this.kind === "file") { this.audio.volume = 1; this.audio.play(); } else SP.ctrl?.resume();
+    this.setState("playing");
+  },
+  seek(sec){
+    if (this.kind === "file") this.audio.currentTime = sec;
+    else if (this.kind === "spotify" && SP.ctrl) { SP.ctrl.seek(sec); if (SP.last) { SP.last = { ...SP.last, position: sec * 1000 }; SP.lastAt = performance.now(); } }
+  },
+  cancelFade(){ clearInterval(this.fadeTimer); this.fadeTimer = null; this.fading = false; this.audio.volume = 1; },
+  fadeOut(sec, then){
+    if (this.kind !== "file" || sec <= 0 || this.state !== "playing") { then && then(); return; }
+    clearInterval(this.fadeTimer);
+    this.fading = true;
+    const a = this.audio, v0 = a.volume, t0 = performance.now(), tok = this.token;
+    this.fadeTimer = setInterval(() => {
+      if (tok !== this.token) { clearInterval(this.fadeTimer); return; }
+      const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
+      a.volume = Math.max(0, v0 * (1 - k));
+      if (k >= 1) { clearInterval(this.fadeTimer); this.fadeTimer = null; then && then(); }
+    }, 30);
+  },
+  /** stopp – med fade om lydfil. Kaller _ended slik at flyten går videre */
+  stop(fade){
+    if (this.state === "idle") return;
+    if (this.state === "playing" && this.kind === "file" && fade > 0) this.fadeOut(fade, () => this._ended());
+    else this._ended();
+  },
+  hardStop(){
+    this.token++;
+    clearInterval(this.fadeTimer); this.fadeTimer = null; this.fading = false;
+    this.audio.pause(); this.audio.volume = 1;
+    if (this.kind === "spotify" && SP.ctrl && this.state !== "idle") SP.ctrl.pause();
+    SP.session = null;
+    if (this.state !== "idle") this.setState("idle");
+  },
+  _ended(){
+    if (this.endedFired) return;
+    this.endedFired = true;
+    const owner = this.owner;
+    this.hardStop();
+    if (owner === "show") onShowTrackEnded();
+    else renderEditorPreview();
+  },
+  tick(){
+    if (this.state !== "playing" || !this.track) return;
+    const pos = this.position(), end = this.track.end;
+    if (this.kind === "file") {
+      if (end != null) {
+        const f = this.track.fade != null ? this.track.fade : program.settings.defaultFade;
+        if (!this.fading && f > 0 && pos >= end - f) this.fadeOut(Math.max(0.2, end - pos), () => this._ended());
+        if (pos >= end + 0.3) this._ended();
+      }
+    } else if (this.kind === "spotify") {
+      if (end != null && pos >= end) this._ended();
+    }
+  },
+};
+Player.audio.addEventListener("ended", () => { if (Player.kind === "file" && Player.state === "playing") Player._ended(); });
+Player.audio.addEventListener("error", () => { if (Player.kind === "file" && Player.state !== "idle") { toast("Kunne ikke spille lydfilen.", "error"); Player.hardStop(); } });
+function waitMeta(a){
+  return new Promise((res, rej) => {
+    if (a.readyState >= 1) return res();
+    const ok = () => { cl(); res(); }, bad = () => { cl(); rej(new Error("Lydfilen kunne ikke åpnes (ukjent format?).")); };
+    const cl = () => { a.removeEventListener("loadedmetadata", ok); a.removeEventListener("error", bad); };
+    a.addEventListener("loadedmetadata", ok); a.addEventListener("error", bad);
+  });
+}
+
+/* =====================================================================
+   Show-flyt
+   ===================================================================== */
+const Show = { item: 0, track: 0, status: "cued" }; // cued | loading | playing | paused | done | end
+const items = () => program.items;
+const curItem = () => items()[Show.item];
+function firstPlayable(it, from=0){
+  if (!it) return -1;
+  for (let i = from; i < it.tracks.length; i++) if (isPlayable(it.tracks[i])) return i;
+  return -1;
+}
+function onPlayerState(){
+  if (Player.owner === "show") {
+    if (Player.state === "playing") Show.status = "playing";
+    else if (Player.state === "paused") Show.status = "paused";
+    else if (Player.state === "loading") Show.status = "loading";
+    else if (Show.status === "playing" || Show.status === "paused" || Show.status === "loading") Show.status = "cued";
+    renderShow();
+  } else if (Player.owner === "preview") renderEditorPreview();
+}
+function playTrack(ti){
+  const it = curItem();
+  if (!it) return;
+  const t = it.tracks[ti];
+  if (!isPlayable(t)) { toast("«" + (t?.title || "Sang") + "» mangler " + (t?.source === "spotify" ? "Spotify-lenke" : "lydfil") + ". Legg den inn under Rediger program.", "error"); return; }
+  Show.track = ti;
+  Player.play(t, "show");
+}
+function onShowTrackEnded(){
+  const it = curItem();
+  const n = firstPlayable(it, Show.track + 1);
+  if (n >= 0) {
+    Show.track = n;
+    if (program.settings.autoNextTrack && !stopRequested) { Show.status = "cued"; stopRequested = false; playTrack(n); return; }
+    Show.status = "cued";
+  } else {
+    Show.status = "done";
+    if (program.settings.autoCueNext && Show.item < items().length - 1) { stopRequested = false; cueItem(Show.item + 1); return; }
+    if (Show.item >= items().length - 1) Show.status = "end";
+  }
+  stopRequested = false;
+  renderShow();
+}
+let stopRequested = false;
+function cueItem(i){
+  if (Player.owner === "show" && Player.state !== "idle") Player.hardStop();
+  Show.item = Math.max(0, Math.min(items().length - 1, i));
+  const fp = firstPlayable(curItem());
+  Show.track = fp >= 0 ? fp : 0;
+  Show.status = "cued";
+  renderShow(true);
+}
+function stopWithFade(){
+  if (Player.owner !== "show" || Player.state === "idle") return;
+  stopRequested = true;
+  Player.stop(program.settings.stopFade);
+}
+function stopNow(){
+  if (Player.owner !== "show" || Player.state === "idle") { if (Player.owner === "preview") Player.hardStop(); return; }
+  stopRequested = true;
+  Player.stop(0);
+}
+function primary(){
+  if (Player.owner === "preview" && Player.state !== "idle") Player.hardStop();
+  const it = curItem();
+  switch (Show.status) {
+    case "playing": Player.pause(); break;
+    case "paused": Player.resume(); break;
+    case "loading": break;
+    case "cued": {
+      if (!it) return;
+      if (it.kind === "info" || !it.tracks.length) { cueItem(Show.item + 1); break; }
+      const ti = isPlayable(it.tracks[Show.track]) ? Show.track : firstPlayable(it, Show.track);
+      if (ti < 0) { toast("Ingen spillbare sanger i dette nummeret. Legg inn lydfil/Spotify-lenke under Rediger program, eller trykk → for neste.", "error", 6000); break; }
+      playTrack(ti); break;
+    }
+    case "done": cueItem(Show.item + 1); break;
+    case "end": break;
+  }
+}
+function goNext(){
+  if (Show.item >= items().length - 1) { if (Player.owner === "show") Player.hardStop(); Show.status = "end"; renderShow(); return; }
+  if (Player.owner === "show" && Player.state === "playing" && Player.kind === "file") {
+    const target = Show.item + 1; const tok = Player.token;
+    Player.fadeOut(Math.min(1.5, program.settings.stopFade), () => { if (tok === Player.token) cueItem(target); });
+    return;
+  }
+  cueItem(Show.item + 1);
+}
+function goPrev(){ cueItem(Show.item - 1); }
+function restartTrack(){
+  const it = curItem(); if (!it || !it.tracks.length) return;
+  playTrack(Show.track);
+}
+
+/* ---------- render show ---------- */
+const STATUS_TXT = { cued:"KLAR", loading:"STARTER…", playing:"SPILLER", paused:"PAUSE", done:"FERDIG", end:"SLUTT" };
+function renderShow(scroll){
+  $("#hTitle").textContent = program.title || "Turnmusikk";
+  const it = curItem(), n = items().length, st = Show.status;
+  const now = $("#nowCard");
+  now.className = "card now s-" + st;
+  if (!it) { now.innerHTML = `<div class="parti">Tomt program</div><div class="tema">Trykk «Rediger program» for å legge inn partier.</div>`; $("#nextCard").innerHTML = ""; $("#runList").innerHTML = ""; return; }
+
+  let tracksHtml = "";
+  if (it.kind === "info" || !it.tracks.length) tracksHtml = `<div class="nomusic">Ingen musikk – ${it.kind === "info" ? "tale / informasjon" : "ingen sanger lagt inn"}</div>`;
+  else {
+    tracksHtml = `<ul class="tracks">` + it.tracks.map((t, i) => {
+      const cur = i === Show.track && st !== "done" && st !== "end";
+      const playing = cur && (st === "playing" || st === "loading");
+      const past = st === "done" || i < Show.track;
+      const ico = playing ? "▶" : (cur && st === "paused" ? "⏸" : (past ? "✓" : (i + 1) + "."));
+      return `<li data-ti="${i}" class="${cur ? "cur" : ""} ${playing ? "playing" : ""} ${past && !cur ? "past" : ""}"><span class="ico">${ico}</span><span class="tt">${esc(t.title || "(uten navn)")}</span>${srcBadge(t)}<span class="clip">${esc(clipText(t))}</span></li>`;
+    }).join("") + `</ul>`;
+  }
+  const hasMusic = it.kind !== "info" && it.tracks.length > 0;
+  let mainLbl, mainCls = "main", mainDis = false;
+  const nextIt = items()[Show.item + 1];
+  if (st === "playing") { mainLbl = "⏸ Pause"; mainCls += " pause"; }
+  else if (st === "paused") mainLbl = "▶ Fortsett";
+  else if (st === "loading") { mainLbl = "Starter…"; mainDis = true; }
+  else if (st === "end") { mainLbl = "Programmet er ferdig"; mainDis = true; }
+  else if (st === "done" || !hasMusic) { mainLbl = nextIt ? "⏭ Gå til neste: " + nextIt.parti : "Avslutt"; mainCls += " go"; if (!nextIt) mainDis = true; }
+  else { const t = it.tracks[Show.track]; mainLbl = "▶ Spill: " + (t?.title || "sang"); }
+
+  now.innerHTML = `
+    <div class="row-top"><span class="label">NÅ</span><span class="status s-${st}">${STATUS_TXT[st]}</span><span class="counter">Nr. ${Show.item + 1} av ${n}</span></div>
+    <div class="parti">${esc(it.parti || "(uten navn)")}</div>
+    ${it.tema ? `<div class="tema">${esc(it.tema)}</div>` : ""}
+    ${it.note ? `<div class="note">⚠ ${esc(it.note)}</div>` : ""}
+    ${tracksHtml}
+    <div class="prog" ${hasMusic ? "" : "hidden"}>
+      <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+      <div class="times"><span class="el" id="tEl">0:00</span><span class="rem" id="tRem">–:––</span></div>
+    </div>
+    <div class="transport">
+      <button id="bPrev" title="Forrige parti (←)">⏮</button>
+      <button id="bRestart" title="Start sangen på nytt (R)" ${hasMusic ? "" : "disabled"}>↻</button>
+      <button id="bMain" class="${mainCls}" ${mainDis ? "disabled" : ""}>${esc(mainLbl)}</button>
+      <button id="bFade" title="Fade ut og stopp (F)" ${st === "playing" || st === "paused" ? "" : "disabled"}>⏹ Fade ut</button>
+      <button id="bNext" title="Neste parti (→)" ${Show.item < n - 1 ? "" : "disabled"}>⏭</button>
+    </div>`;
+
+  // NESTE
+  const nx = $("#nextCard");
+  if (nextIt) {
+    const songs = nextIt.kind === "info" || !nextIt.tracks.length ? "Ingen musikk" :
+      nextIt.tracks.map(t => esc(t.title) + (isPlayable(t) ? "" : ' <span class="src none">mangler</span>')).join(" · ");
+    nx.innerHTML = `<div class="row-top"><span class="label">NESTE</span><span class="counter">Nr. ${Show.item + 2}</span></div>
+      <div class="parti">${esc(nextIt.parti)}</div>${nextIt.tema ? `<div class="tema">${esc(nextIt.tema)}</div>` : ""}
+      <div class="songs">🎵 ${songs}</div>`;
+  } else nx.innerHTML = `<div class="row-top"><span class="label">NESTE</span></div><div class="parti">🎉 Slutt på programmet</div>`;
+
+  // Kjøreplan
+  $("#runList").innerHTML = items().map((x, i) => {
+    let cls = x.kind === "info" ? "info " : "";
+    if (i < Show.item) cls += "done ";
+    if (i === Show.item) cls += "cur " + (st === "playing" ? "playing" : "");
+    if (i === Show.item + 1) cls += "nxt";
+    const miss = x.tracks.filter(t => !isPlayable(t)).length;
+    const total = x.tracks.reduce((a, t) => a + (clipLen(t) || 0), 0);
+    const meta = x.kind === "info" ? "" : (x.tracks.length ? x.tracks.map(t => (t.source === "spotify" ? "🟢 " : "🎵 ") + esc(t.title)).join(" · ") : "Ingen sanger");
+    return `<li data-i="${i}" class="${cls}"><span class="n">${i + 1}</span><span class="p">${esc(x.parti)}${x.tema ? ` <span style="font-weight:400;color:var(--muted)">– ${esc(x.tema)}</span>` : ""}</span><span class="d">${total ? fmt(total) : ""}</span>${meta || miss ? `<span class="m">${meta}${miss ? ` <span class="warn">⚠ ${miss} mangler</span>` : ""}</span>` : ""}</li>`;
+  }).join("");
+  if (scroll !== false) { const c = $("#runList li.cur"); c && c.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  updateMissing();
+  updateProgress();
+}
+function updateProgress(){
+  const fill = $("#fill"); if (!fill) return;
+  const it = curItem(); if (!it || !it.tracks.length) return;
+  const t = it.tracks[Show.track]; if (!t) return;
+  const active = Player.owner === "show" && Player.track === t && Player.state !== "idle";
+  const start = t.start || 0;
+  let end, pos;
+  if (active) { end = Player.clipEnd(); pos = Player.position(); }
+  else { end = (t.end != null) ? t.end : t.duration; pos = start; }
+  const len = end != null ? end - start : null;
+  const el = Math.max(0, pos - start);
+  const rem = len != null ? Math.max(0, len - el) : null;
+  const pct = len ? Math.min(100, el / len * 100) : 0;
+  fill.style.width = (Show.status === "done" ? 100 : pct) + "%";
+  const remEl = $("#tRem");
+  const cls = active && rem != null ? (rem <= 5 ? "crit" : rem <= 15 ? "warn" : "") : "";
+  fill.className = "fill " + cls; remEl.className = "rem " + cls;
+  $("#tEl").textContent = fmt(el) + (len != null ? " / " + fmt(len) : "");
+  remEl.textContent = rem != null ? "-" + fmt(rem) : (active ? fmt(el) : "–:––");
+}
+function updateMissing(){
+  let miss = 0; for (const it of items()) for (const t of it.tracks) if (!isPlayable(t)) miss++;
+  const p = $("#missPill");
+  p.hidden = !miss; p.textContent = `⚠ ${miss} ${miss === 1 ? "sang mangler" : "sanger mangler"} lydfil/lenke`;
+}
+
+/* ---------- show events ---------- */
+$("#nowCard").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) { b.blur();
+    if (b.id === "bMain") primary();
+    else if (b.id === "bPrev") goPrev();
+    else if (b.id === "bNext") goNext();
+    else if (b.id === "bFade") stopWithFade();
+    else if (b.id === "bRestart") restartTrack();
+    return;
+  }
+  const li = e.target.closest(".tracks li");
+  if (li) { const ti = +li.dataset.ti; if (Show.status === "done") { Show.status = "cued"; } playTrack(ti); return; }
+  const bar = e.target.closest("#bar");
+  if (bar && Player.owner === "show" && Player.state !== "idle") {
+    const r = bar.getBoundingClientRect(), k = (e.clientX - r.left) / r.width;
+    const t = Player.track, s = t.start || 0, end = Player.clipEnd();
+    if (end) Player.seek(s + k * (end - s));
+  }
+});
+$("#runList").addEventListener("click", e => {
+  const li = e.target.closest("li"); if (!li) return;
+  const i = +li.dataset.i;
+  if (i === Show.item) return;
+  if (Player.owner === "show" && (Player.state === "playing" || Player.state === "paused")) {
+    if (!confirm("Musikken spiller nå. Stoppe og hoppe til «" + items()[i].parti + "»?")) return;
+  }
+  cueItem(i);
+});
+$("#missPill").addEventListener("click", () => openEditor());
+document.addEventListener("keydown", e => {
+  if (!$("#editView").hidden) { if (e.key === "Escape" && Player.owner === "preview") Player.hardStop(); return; }
+  if (e.target.matches("input,textarea,select")) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  const k = e.key;
+  if (k === " " || k === "Enter") { e.preventDefault(); primary(); }
+  else if (k === "ArrowRight" || k === "n" || k === "N") { e.preventDefault(); goNext(); }
+  else if (k === "ArrowLeft" || k === "p" || k === "P") { e.preventDefault(); goPrev(); }
+  else if (k === "f" || k === "F") stopWithFade();
+  else if (k === "Escape") stopNow();
+  else if (k === "r" || k === "R") restartTrack();
+});
+window.addEventListener("beforeunload", e => { if (Player.state === "playing") { e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------- Spotify-dock ---------- */
+function showDock(on){
+  $("#spDock").classList.toggle("hide", !on);
+  if (on && !SP.ctrl && SP.api) { const u = firstSpotifyUri(); if (u) spEnsure(u).catch(err => toast(err.message, "error")); else $("#spHint").textContent = "Legg inn en Spotify-lenke i programmet først, så vises spilleren her."; }
+}
+$("#btnDock").onclick = () => showDock($("#spDock").classList.contains("hide"));
+$("#btnDockClose").onclick = () => showDock(false);
+
+/* =====================================================================
+   Redigering
+   ===================================================================== */
+function openEditor(){
+  $("#showView").hidden = true; $("#keys").hidden = true; $("#editView").hidden = false;
+  $("#btnEdit").textContent = "✓ Til avspilling";
+  renderEditor();
+}
+function closeEditor(){
+  if (Player.owner === "preview") Player.hardStop();
+  $("#editView").hidden = true; $("#showView").hidden = false; $("#keys").hidden = false;
+  $("#btnEdit").textContent = "✎ Rediger program";
+  if (Show.item >= items().length) Show.item = Math.max(0, items().length - 1);
+  renderShow();
+}
+$("#btnEdit").onclick = () => $("#editView").hidden ? openEditor() : closeEditor();
+
+function renderEditor(){
+  const s = program.settings;
+  const ev = $("#editView");
+  const scrollY = ev.scrollTop;
+  ev.innerHTML = `
+    <div class="ebar">
+      <input type="text" data-root="title" value="${esc(program.title)}" style="font-size:18px;font-weight:700;min-width:260px" title="Navn på arrangementet">
+      <span class="grow"></span>
+      <button data-act="addNum">+ Nummer/parti</button>
+      <button data-act="addInfo">+ Tale/info</button>
+      <button data-act="relink" title="Velg mange lydfiler på én gang – de kobles til sangene med samme filnavn">Koble lydfiler…</button>
+      <button data-act="export" title="Lagre programmet (uten lydfiler) som JSON">Eksporter</button>
+      <button data-act="exportAll" title="Én fil med program + alle lydfiler – fint for å flytte til en annen PC">Eksporter alt</button>
+      <button data-act="import">Importer…</button>
+      <button data-act="reset">Tilbakestill</button>
+      <button data-act="close" class="done-btn">✓ Ferdig</button>
+    </div>
+    <details class="help"><summary>Slik bruker du redigeringen</summary>
+      <ul>
+        <li><b>Lydfil:</b> trykk «Velg fil» eller dra en lydfil inn på raden. Filen lagres i nettleseren, så den er der neste gang du åpner appen (på samme PC og nettleser).</li>
+        <li><b>Spotify:</b> i Spotify, høyreklikk sangen → <i>Del → Kopier sanglenke</i>, og lim inn. For hele sanger må du være innlogget på <i>open.spotify.com</i> i denne nettleseren (ellers bare 30 sek forhåndsvisning). Krever internett.</li>
+        <li><b>Start / Slutt:</b> skriv f.eks. <code>0:45</code> eller <code>1:12.5</code>. Tom «Slutt» = spill til sangen er ferdig. Enklest: trykk ▶ Lytt, og bruk «Sett start her» / «Sett slutt her».</li>
+        <li><b>Fade:</b> sekunder musikken toner ut før sluttpunktet (bare lydfiler – Spotify stopper brått).</li>
+        <li>Alt lagres automatisk. Bruk «Eksporter alt» som sikkerhetskopi eller for å flytte til arrangements-PC-en.</li>
+      </ul>
+    </details>
+    <div class="settings">
+      <label><input type="checkbox" data-set="autoNextTrack" ${s.autoNextTrack ? "checked" : ""}> Spill neste sang i samme nummer automatisk</label>
+      <label><input type="checkbox" data-set="autoCueNext" ${s.autoCueNext ? "checked" : ""}> Gjør neste parti klart automatisk når musikken er ferdig</label>
+      <label>Standard fade ved sluttpunkt <input type="number" min="0" step="0.5" data-set="defaultFade" value="${s.defaultFade}"> s</label>
+      <label>Fade ved manuell stopp <input type="number" min="0" step="0.5" data-set="stopFade" value="${s.stopFade}"> s</label>
+    </div>
+    ${items().map((it, i) => editItemHtml(it, i)).join("")}
+    <div style="display:flex;gap:8px"><button data-act="addNum">+ Nummer/parti</button><button data-act="addInfo">+ Tale/info</button></div>`;
+  ev.scrollTop = scrollY;
+  updateMissing();
+  renderEditorPreview();
+}
+function editItemHtml(it, i){
+  const isInfo = it.kind === "info";
+  return `<div class="eitem ${isInfo ? "info" : ""}" data-i="${i}">
+    <div class="ehead">
+      <span class="num">${i + 1}</span>
+      <select data-f="kind"><option value="num" ${!isInfo ? "selected" : ""}>Nummer</option><option value="info" ${isInfo ? "selected" : ""}>Tale / info</option></select>
+      <input type="text" data-f="parti" value="${esc(it.parti)}" placeholder="${isInfo ? "F.eks. Velkommen ved Lise" : "Parti / gruppe"}">
+      <input type="text" data-f="tema" value="${esc(it.tema)}" placeholder="Tema" ${isInfo ? "hidden" : ""}>
+      <input type="text" data-f="note" value="${esc(it.note)}" placeholder="Viktig merknad (vises i rødt)">
+      <span class="tools">
+        <button data-act="up" title="Flytt opp">↑</button><button data-act="down" title="Flytt ned">↓</button>
+        <button data-act="dup" title="Dupliser">⧉</button><button data-act="del" title="Slett">🗑</button>
+      </span>
+    </div>
+    ${isInfo ? "" : `<div class="etracks">
+      ${it.tracks.length ? `<div class="thead"><span></span><span>SANG</span><span>KILDE</span><span>FIL / SPOTIFY-LENKE</span><span style="text-align:center">START</span><span style="text-align:center">SLUTT</span><span style="text-align:center">FADE</span><span></span></div>` : ""}
+      ${it.tracks.map((t, ti) => editTrackHtml(t, i, ti)).join("")}
+      <button class="addTrack" data-act="addTrack">+ Legg til sang</button>
+    </div>`}
+  </div>`;
+}
+function editTrackHtml(t, i, ti){
+  const fileOk = t.fileKey && fileKeys.has(t.fileKey);
+  const srcCell = t.source === "spotify"
+    ? `<input type="text" data-f="spotify" value="${esc(t.spotify)}" placeholder="Lim inn Spotify-lenke" class="${t.spotify && !spUri(t.spotify) ? "bad" : ""}">`
+    : `<div class="fileCell"><button data-act="pick">Velg fil</button><span class="${fileOk ? "" : "miss"}" title="${esc(t.fileName)}">${fileOk ? esc(t.fileName) : (t.fileName ? "⚠ " + esc(t.fileName) + " (ikke lastet)" : "⚠ ingen fil – dra fil hit")}</span></div>`;
+  return `<div class="etrack" data-i="${i}" data-ti="${ti}">
+    <span class="tn">${ti + 1}</span>
+    <input type="text" data-f="title" value="${esc(t.title)}" placeholder="Sangtittel">
+    <select data-f="source"><option value="file" ${t.source === "file" ? "selected" : ""}>Lydfil</option><option value="spotify" ${t.source === "spotify" ? "selected" : ""}>Spotify</option></select>
+    ${srcCell}
+    <input type="text" class="tinp" data-f="start" value="${t.start ? fmtIn(t.start) : ""}" placeholder="0:00" title="Start (m:ss)">
+    <input type="text" class="tinp" data-f="end" value="${t.end != null ? fmtIn(t.end) : ""}" placeholder="slutt" title="Slutt (m:ss) – tom = til slutten">
+    <input type="text" class="tinp" data-f="fade" value="${t.fade != null ? t.fade : ""}" placeholder="${program.settings.defaultFade}" title="Fade ut før sluttpunkt (sek)" ${t.source === "spotify" ? "disabled" : ""}>
+    <span class="tools">
+      <button data-act="preview" title="Lytt">▶ Lytt</button>
+      <button data-act="tup" title="Flytt opp">↑</button><button data-act="tdown" title="Flytt ned">↓</button><button data-act="tdel" title="Slett sang">🗑</button>
+    </span>
+    <div class="pv" hidden></div>
+  </div>`;
+}
+function pvRow(){ // returnerer .etrack for sangen som forhåndsavspilles
+  if (Player.owner !== "preview" || !Player.track) return null;
+  for (const it of items()) { const ti = it.tracks.indexOf(Player.track); if (ti >= 0) return $(`#editView .etrack[data-i="${items().indexOf(it)}"][data-ti="${ti}"]`); }
+  return null;
+}
+function renderEditorPreview(){
+  if ($("#editView").hidden) return;
+  document.querySelectorAll("#editView .pv").forEach(p => { p.hidden = true; p.innerHTML = ""; });
+  document.querySelectorAll('#editView [data-act="preview"]').forEach(b => b.textContent = "▶ Lytt");
+  const row = pvRow(); if (!row || Player.state === "idle") return;
+  const pv = $(".pv", row); pv.hidden = false;
+  $('[data-act="preview"]', row).textContent = "⏹ Stopp";
+  pv.innerHTML = `<span class="pt" id="pvT">0:00</span>
+    <button data-act="pvBack" title="5 sek tilbake">−5s</button>
+    <button data-act="pvPause">${Player.state === "paused" ? "▶" : "⏸"}</button>
+    <button data-act="pvFwd" title="5 sek fram">+5s</button>
+    <div class="bar" id="pvBar"><div class="fill" id="pvFill"></div></div>
+    <button data-act="setStart">Sett start her</button>
+    <button data-act="setEnd">Sett slutt her</button>
+    <button data-act="pvEnd" title="Hør de siste 6 sekundene før sluttpunktet">Test slutt</button>`;
+}
+function tickEditorPreview(){
+  const t = $("#pvT"); if (!t || Player.owner !== "preview") return;
+  const pos = Player.position(), d = Player.duration();
+  t.textContent = fmt(pos) + (d ? " / " + fmt(d) : "");
+  const f = $("#pvFill"); if (f && d) f.style.width = Math.min(100, pos / d * 100) + "%";
+}
+
+function itemOf(el){ const e = el.closest("[data-i]"); return e ? items()[+e.dataset.i] : null; }
+function trackOf(el){ const e = el.closest(".etrack"); return e ? items()[+e.dataset.i].tracks[+e.dataset.ti] : null; }
+
+$("#editView").addEventListener("input", e => {
+  const el = e.target;
+  if (el.dataset.root === "title") { program.title = el.value; save(); return; }
+  const f = el.dataset.f; if (!f) return;
+  const tr = el.closest(".etrack") ? trackOf(el) : null;
+  if (tr) {
+    if (f === "title") tr.title = el.value;
+    else if (f === "spotify") { tr.spotify = el.value.trim(); el.classList.toggle("bad", !!tr.spotify && !spUri(tr.spotify)); tr.duration = null; }
+    else if (f === "start" || f === "end") { const v = parseTime(el.value); el.classList.toggle("bad", Number.isNaN(v)); if (!Number.isNaN(v)) tr[f] = f === "start" ? (v || 0) : v; }
+    else if (f === "fade") { const v = el.value.trim() === "" ? null : parseFloat(el.value.replace(",", ".")); el.classList.toggle("bad", v != null && isNaN(v)); if (v == null || !isNaN(v)) tr.fade = v; }
+    save(); return;
+  }
+  const it = itemOf(el); if (!it) return;
+  if (f === "parti" || f === "tema" || f === "note") { it[f] = el.value; save(); }
+});
+$("#editView").addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.set) {
+    const k = el.dataset.set;
+    program.settings[k] = el.type === "checkbox" ? el.checked : (parseFloat(el.value.replace(",", ".")) || 0);
+    save(); return;
+  }
+  const f = el.dataset.f;
+  if (f === "kind") { const it = itemOf(el); it.kind = el.value; if (it.kind === "num" && !it.tracks.length) it.tracks.push(T("")); save(); renderEditor(); }
+  else if (f === "source") { const tr = trackOf(el); tr.source = el.value; tr.duration = null; save(); renderEditor(); }
+  else if (f === "start" || f === "end") { const tr = trackOf(el); if (!el.classList.contains("bad")) el.value = tr[f] ? fmtIn(tr[f]) : ""; }
+});
+$("#editView").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const act = b.dataset.act; if (!act) return;
+  const i = b.closest("[data-i]") ? +b.closest("[data-i]").dataset.i : -1;
+  const it = i >= 0 ? items()[i] : null;
+  const ti = b.closest(".etrack") ? +b.closest(".etrack").dataset.ti : -1;
+  const tr = it && ti >= 0 ? it.tracks[ti] : null;
+  const move = (arr, a, d) => { const j = a + d; if (j < 0 || j >= arr.length) return false; [arr[a], arr[j]] = [arr[j], arr[a]]; return true; };
+  switch (act) {
+    case "close": closeEditor(); return;
+    case "addNum": items().push(I("Nytt parti", "", [T("")])); save(); renderEditor(); $("#editView").scrollTop = 1e9; return;
+    case "addInfo": items().push(INFO("Tale / informasjon")); save(); renderEditor(); $("#editView").scrollTop = 1e9; return;
+    case "up": case "down": if (move(items(), i, act === "up" ? -1 : 1)) { save(); renderEditor(); } return;
+    case "dup": { const c = JSON.parse(JSON.stringify(it)); c.id = uid(); c.tracks.forEach(t => t.id = uid()); items().splice(i + 1, 0, c); save(); renderEditor(); return; }
+    case "del": if (confirm("Slette «" + (it.parti || "nummer") + "»?")) { items().splice(i, 1); save(); renderEditor(); } return;
+    case "addTrack": it.tracks.push(T("")); save(); renderEditor(); return;
+    case "tup": case "tdown": if (move(it.tracks, ti, act === "tup" ? -1 : 1)) { save(); renderEditor(); } return;
+    case "tdel": if (confirm("Slette sangen «" + (tr.title || "") + "»?")) { if (Player.track === tr) Player.hardStop(); it.tracks.splice(ti, 1); save(); renderEditor(); } return;
+    case "pick": pickFileFor(tr); return;
+    case "preview":
+      if (Player.owner === "preview" && Player.track === tr && Player.state !== "idle") { Player.hardStop(); renderEditorPreview(); return; }
+      if (Player.owner === "show" && (Player.state === "playing" || Player.state === "paused")) { toast("Showet spiller nå – stopp musikken før du forhåndslytter.", "error"); return; }
+      if (!isPlayable(tr)) { toast(tr.source === "spotify" ? "Lim inn en gyldig Spotify-lenke først." : "Velg en lydfil først.", "error"); return; }
+      { const copy = tr; await Player.play(copy, "preview"); renderEditorPreview(); }
+      return;
+    case "pvPause": Player.state === "paused" ? Player.resume() : Player.pause(); renderEditorPreview(); return;
+    case "pvBack": Player.seek(Math.max(0, Player.position() - 5)); return;
+    case "pvFwd": Player.seek(Player.position() + 5); return;
+    case "pvEnd": { const t = Player.track; const end = t.end != null ? t.end : Player.duration(); if (end) Player.seek(Math.max(0, end - 6)); return; }
+    case "setStart": case "setEnd": {
+      const t = Player.track; if (!t) return;
+      const p = Math.round(Player.position() * 10) / 10;
+      if (act === "setStart") { t.start = p; if (t.end != null && t.end <= p) t.end = null; }
+      else t.end = p;
+      save();
+      const row = pvRow();
+      if (row) { $('[data-f="start"]', row).value = t.start ? fmtIn(t.start) : ""; $('[data-f="end"]', row).value = t.end != null ? fmtIn(t.end) : ""; }
+      toast((act === "setStart" ? "Start" : "Slutt") + " satt til " + fmtIn(p), "ok", 1800);
+      return;
+    }
+    case "relink": $("#relinkInput").click(); return;
+    case "export": download(JSON.stringify(program, null, 2), (program.title || "program") + ".json"); return;
+    case "exportAll": exportAll(); return;
+    case "import": $("#importInput").click(); return;
+    case "reset":
+      if (confirm("Erstatte hele programmet med eksempelprogrammet? (Lydfiler som er lastet inn blir ikke slettet, men koblingene forsvinner.)")) { Player.hardStop(); program = exampleProgram(); save(); cueItem(0); renderEditor(); }
+      return;
+  }
+});
+$("#editView").addEventListener("click", e => {
+  const bar = e.target.closest("#pvBar"); if (!bar) return;
+  const d = Player.duration(); if (!d) return;
+  const r = bar.getBoundingClientRect(); Player.seek((e.clientX - r.left) / r.width * d);
+});
+// dra-og-slipp lydfil på en sangrad
+$("#editView").addEventListener("dragover", e => { const row = e.target.closest(".etrack"); if (row) { e.preventDefault(); row.classList.add("drag"); } });
+$("#editView").addEventListener("dragleave", e => { const row = e.target.closest(".etrack"); if (row) row.classList.remove("drag"); });
+$("#editView").addEventListener("drop", async e => {
+  const row = e.target.closest(".etrack"); if (!row) return;
+  e.preventDefault(); row.classList.remove("drag");
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith("audio/") || /\.(mp3|m4a|wav|aac|ogg|flac)$/i.test(f.name));
+  if (!f) { toast("Det var ikke en lydfil.", "error"); return; }
+  await attachFile(trackOf(row), f);
+});
+function pickFileFor(tr){
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac";
+  inp.onchange = () => inp.files[0] && attachFile(tr, inp.files[0]);
+  inp.click();
+}
+async function attachFile(tr, file){
+  try {
+    if (Player.track === tr) Player.hardStop();
+    const old = tr.fileKey;
+    tr.fileKey = await storeFile(file);
+    tr.fileName = file.name; tr.source = "file";
+    tr.duration = await audioDuration(file);
+    if (!tr.title || tr.title === "Lydfil") tr.title = file.name.replace(/\.[^.]+$/, "");
+    if (old && old !== tr.fileKey && !items().some(it => it.tracks.some(t => t.fileKey === old))) { DB.del(old); fileKeys.delete(old); }
+    save(); renderEditor();
+    toast("Lagret «" + file.name + "»" + (tr.duration ? " (" + fmt(tr.duration) + ")" : ""), "ok", 2000);
+  } catch (err) { toast("Kunne ikke lagre filen: " + err.message, "error"); }
+}
+$("#relinkInput").addEventListener("change", async e => {
+  const files = [...e.target.files]; e.target.value = "";
+  let n = 0;
+  for (const f of files) {
+    const matches = [];
+    for (const it of items()) for (const t of it.tracks) if (t.fileName && t.fileName.toLowerCase() === f.name.toLowerCase()) matches.push(t);
+    if (!matches.length) continue;
+    const key = await storeFile(f); const d = await audioDuration(f);
+    matches.forEach(t => { t.fileKey = key; t.source = "file"; t.duration = d; }); n += matches.length;
+  }
+  save(); renderEditor();
+  toast(n ? `Koblet ${n} sang(er) til lydfiler.` : "Fant ingen sanger med de filnavnene. (Filnavnet må være likt det som står i programmet.)", n ? "ok" : "error", 5000);
+});
+function download(text, name, type="application/json"){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name.replace(/[\\/:*?"<>|]/g, "_");
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function exportAll(){
+  toast("Pakker program og lydfiler…", "", 2000);
+  const files = {};
+  const keys = new Set(); items().forEach(it => it.tracks.forEach(t => t.fileKey && fileKeys.has(t.fileKey) && keys.add(t.fileKey)));
+  for (const k of keys) {
+    const rec = await DB.get(k);
+    files[k] = { name: rec.name, type: rec.type, data: await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(rec.blob); }) };
+  }
+  download(JSON.stringify({ program, files }), (program.title || "program") + " (med lydfiler).json");
+}
+$("#importInput").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const prog = data.program || data;
+    if (!Array.isArray(prog.items)) throw new Error("Filen ser ikke ut som et program.");
+    if (!confirm("Erstatte nåværende program med «" + (prog.title || f.name) + "»?")) return;
+    if (data.files) {
+      for (const [k, rec] of Object.entries(data.files)) {
+        const blob = await (await fetch(rec.data)).blob();
+        await DB.put(k, { name: rec.name, type: rec.type, blob }); fileKeys.add(k); urlCache.delete(k);
+      }
+    }
+    Player.hardStop();
+    program = prog; program.settings = Object.assign({ autoNextTrack:true, autoCueNext:true, defaultFade:3, stopFade:2.5 }, program.settings || {});
+    save(); cueItem(0); renderEditor();
+    const miss = items().reduce((a, it) => a + it.tracks.filter(t => t.source === "file" && !isPlayable(t)).length, 0);
+    toast("Program importert." + (miss ? ` ${miss} lydfil(er) mangler – bruk «Koble lydfiler…».` : ""), miss ? "" : "ok", 6000);
+  } catch (err) { toast("Import feilet: " + err.message, "error", 6000); }
+});
+
+/* =====================================================================
+   Løkke, klokke, oppstart
+   ===================================================================== */
+function loop(){
+  Player.tick();
+  if (!$("#showView").hidden) updateProgress(); else tickEditorPreview();
+  requestAnimationFrame(loop);
+}
+// rAF stopper når fanen er skjult – sørg for at sluttpunkt likevel respekteres
+setInterval(() => { if (document.hidden) Player.tick(); }, 200);
+function clock(){ const d = new Date(); $("#clock").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+setInterval(clock, 5000); clock();
+
+(async function init(){
+  loadProgram();
+  try { await DB.open(); fileKeys = new Set(await DB.keys()); }
+  catch (err) { toast("Klarte ikke å åpne lagring for lydfiler i nettleseren: " + err.message, "error", 10000); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  Show.item = 0; const fp = firstPlayable(curItem()); Show.track = fp >= 0 ? fp : 0;
+  renderShow();
+  updateSpPill();
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+</body>
+</html>
